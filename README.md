@@ -178,12 +178,16 @@ listar. No mata procesos del sistema.
 ```
 dev-tool.ps1               punto de entrada: interpreta argumentos, arma los pasos, resumen, JSON, exit code
 dev-tool.cmd               lanzador (cmd.exe o política de ejecución restringida)
-lib/Registry.ps1           registro de comandos, parser/validador de argumentos, ayuda y catálogo
-lib/Common.ps1             salida con íconos, log, ejecución de comandos, pasos, errores, modo no interactivo
-lib/Services.ps1           servicios con ventana u ocultos: PID, log, espera y parada
-lib/<Area>.ps1             JavaEnv, Versions, MavenSettings, Certificates, Profiles, Redis, Kafka, H2, Jira,
-                           Confluence, Utils, Ports, ConfigSchema, Doctor, DevTasks: cada uno declara sus comandos
-lib/Menu.ps1               menús interactivos
+lib/Loader.ps1             carga los módulos en orden (falla si hay un .ps1 en lib\ que no está en la lista)
+lib/core/                  salida con íconos, log, ejecución de comandos, pasos, errores, modo no interactivo
+lib/registry/              registro de comandos, parser/validador de argumentos y ayuda
+lib/java/                  JAVA_HOME/M2_HOME, versiones, certificados y truststore, settings.xml, perfiles
+lib/services/              Redis, Kafka y H2 (ventana u ocultos: PID, log, espera y parada)
+lib/atlassian/             cookie de sesión, cliente HTTP, Jira y Confluence
+lib/utils/                 URL, Base64, hash/HMAC, JWT y puertos
+lib/diagnostics/           esquemas de config, Doctor (un archivo de chequeos por área) y tareas de desarrollo
+lib/menu/                  menús interactivos
+                           Los archivos *Commands.ps1 registran los comandos de su área.
 config/*.json              configuración (cada archivo apunta a su esquema con "$schema")
 config/schemas/            esquemas JSON (autocompletado en VS Code y Config Validate)
 config/maven-settings/     un settings.xml por empresa

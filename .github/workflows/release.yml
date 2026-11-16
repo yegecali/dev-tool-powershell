@@ -23,8 +23,8 @@ jobs:
         id: version
         run: |
           $tag = '${{ github.ref_name }}'.TrimStart('v')
-          $code = (Select-String -Path lib\Registry.ps1 -Pattern "DevToolVersion = '([^']+)'").Matches[0].Groups[1].Value
-          if ($tag -ne $code) { Write-Host "::error::El tag v$tag no coincide con la version del codigo ($code) en lib/Registry.ps1"; exit 1 }
+          $code = (Select-String -Path lib\registry\Registry.ps1 -Pattern "DevToolVersion = '([^']+)'").Matches[0].Groups[1].Value
+          if ($tag -ne $code) { Write-Host "::error::El tag v$tag no coincide con la version del codigo ($code) en lib/registry/Registry.ps1"; exit 1 }
           $changelog = Get-Content CHANGELOG.md -Raw -Encoding UTF8
           $match = [regex]::Match($changelog, "(?ms)^## \[$([regex]::Escape($tag))\][^\n]*\n(.*?)(?=^## \[|\z)")
           if (-not $match.Success) { Write-Host "::error::CHANGELOG.md no tiene la seccion ## [$tag]"; exit 1 }

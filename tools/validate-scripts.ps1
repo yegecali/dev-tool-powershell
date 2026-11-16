@@ -64,7 +64,7 @@ Invoke-Check 'Syntax' 'los scripts parsean sin errores' {
 }
 
 Invoke-Check 'Ascii' 'lib\, dev-tool.ps1 y tools\ son ASCII' {
-    $files = @(Get-ChildItem (Join-Path $root 'lib'), (Join-Path $root 'tools') -Filter *.ps1 -File -ErrorAction SilentlyContinue) +
+    $files = @(Get-ChildItem (Join-Path $root 'lib'), (Join-Path $root 'tools') -Filter *.ps1 -File -Recurse -ErrorAction SilentlyContinue) +
     @(Get-Item (Join-Path $root 'dev-tool.ps1') -ErrorAction SilentlyContinue) | Where-Object { $_ }
     foreach ($f in $files) {
         $n = 0

@@ -3,7 +3,7 @@
 Todos los cambios importantes de dev-tool se documentan aquí.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa
-[versionado semántico](https://semver.org/lang/es/). La versión vive en `lib/Registry.ps1` (`$script:DevToolVersion`)
+[versionado semántico](https://semver.org/lang/es/). La versión vive en `lib/registry/Registry.ps1` (`$script:DevToolVersion`)
 y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sección de este archivo.
 
 ## [Unreleased]
@@ -20,6 +20,14 @@ y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sec
 - `error.code` en el resultado JSON (`COOKIE_EXPIRED`, `COOKIE_MISSING`, `COOKIE_INVALID`) para agentes.
 - `Doctor` muestra la vigencia de la cookie y avisa cuando faltan menos de 24 h.
 - Opción "Actualizar cookie de sesión" en los menús de Jira y Confluence.
+
+### Cambiado
+
+- `lib\` se reorganizó en carpetas por área (`core`, `registry`, `java`, `services`, `atlassian`, `utils`,
+  `diagnostics`, `menu`) con archivos chicos; `lib\Loader.ps1` los carga en orden.
+- `Doctor`, la instalación de certificados y `SetCookie` se partieron en funciones por responsabilidad
+  (chequeos por área; keystore / cadena TLS / importación; leer / verificar / guardar la cookie). Sin cambios de
+  comportamiento.
 
 ### Corregido
 

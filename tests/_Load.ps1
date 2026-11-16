@@ -1,16 +1,10 @@
 ﻿# Carga los modulos de dev-tool para los tests (mismo orden que dev-tool.ps1), sin ejecutar ningun comando.
 # Uso en cada archivo de tests:  BeforeAll { . "$PSScriptRoot\_Load.ps1" }
 $script:Root = Split-Path -Parent $PSScriptRoot
-$script:DryRun = $false
-$script:NonInteractive = $true
-$script:Quiet = $true
 $script:ResultData = $null
-foreach ($module in 'Common', 'Registry', 'JavaEnv', 'Versions', 'Services', 'MavenSettings', 'Certificates', 'Profiles',
-    'Redis', 'Kafka', 'H2', 'Jira', 'Confluence', 'Utils', 'Ports', 'ConfigSchema', 'Doctor', 'DevTasks', 'Menu') {
-    . (Join-Path $script:Root "lib\$module.ps1")
-}
+. (Join-Path $script:Root 'lib\Loader.ps1')
 Initialize-DevToolUi -NoEmoji
-# Despues de cargar los modulos: Common.ps1 inicializa estas variables al cargarse
+# Despues de cargar los modulos: core\ inicializa estas variables al cargarse
 $script:DryRun = $false
 $script:NonInteractive = $true
 $script:Quiet = $true

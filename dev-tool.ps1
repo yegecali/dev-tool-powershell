@@ -6,7 +6,7 @@
 .DESCRIPTION
     Uso: dev-tool <Comando> [Accion] [-Parametro valor ...] [opciones globales]
 
-    Los comandos y sus parametros se declaran en lib\*.ps1 (Register-DevToolCommand) y se validan aqui.
+    Los comandos y sus parametros se declaran en lib\<area>\*Commands.ps1 (Register-DevToolCommand) y se validan aqui.
     Ayuda generada desde ese registro:
         dev-tool Help                    lista de comandos
         dev-tool Help Kafka              acciones y parametros de un comando
@@ -23,8 +23,8 @@
     dev-tool Kafka Start -Json
 #>
 
-# Sin bloque param(): todos los argumentos llegan en $args y los valida lib\Registry.ps1. Asi un parametro
-# o valor invalido es un error de uso (exit 2) con el mismo formato que cualquier otro error (-Json incluido).
+# Sin bloque param(): todos los argumentos llegan en $args y los valida lib\registry\Parser.ps1. Asi un
+# parametro o valor invalido es un error de uso (exit 2) con el mismo formato que cualquier otro error.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $script:RawArgs = @($args)
@@ -33,11 +33,8 @@ $script:Root = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $M
 $script:DryRun = $false
 $script:ResultData = $null
 
-# Orden: base, registro (opciones globales y Help), modulos (cada uno registra sus comandos al cargarse) y menus.
-foreach ($module in 'Common', 'Registry', 'JavaEnv', 'Versions', 'Services', 'MavenSettings', 'Certificates', 'Profiles',
-    'Redis', 'Kafka', 'H2', 'Jira', 'Confluence', 'Utils', 'Ports', 'ConfigSchema', 'Doctor', 'DevTasks', 'Menu') {
-    . (Join-Path $script:Root "lib\$module.ps1")
-}
+# Modulos de lib\<area>\ en orden (ver lib\Loader.ps1); cada area registra sus comandos al cargarse
+. (Join-Path $script:Root 'lib\Loader.ps1')
 
 
 # ---------- Utilidades del punto de entrada ----------
