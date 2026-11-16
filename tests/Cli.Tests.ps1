@@ -32,7 +32,10 @@ Describe 'dev-tool como lo usa un agente' {
     }
 
     It 'acciones interactivas -> exit 2 con la alternativa' {
-        $r = Invoke-DevToolCli @('Kafka', 'Consume', '-Topic', 't', '-Json')
+        # La validacion no debe depender del Java/Kafka instalado en la maquina.
+        $kafkaConfig = Join-Path $TestDrive 'kafka-sin-java.json'
+        '{"home":"C:\\kafka-inexistente","javaVersion":"jdk-inexistente"}' | Set-Content $kafkaConfig
+        $r = Invoke-DevToolCli @('Kafka', 'Consume', '-Topic', 't', '-KafkaConfigPath', $kafkaConfig, '-Json')
         $r.ExitCode | Should -Be 2
         $r.Json.error.message | Should -Match 'MaxMessages'
     }

@@ -29,9 +29,9 @@ public static class TlsCertFetcher
             {
                 if (chain != null)
                     foreach (var element in chain.ChainElements)
-                        result.Add(new X509Certificate2(element.Certificate.RawData));
+                        result.Add(new X509Certificate2(element.Certificate));
                 if (result.Count == 0 && cert != null)
-                    result.Add(new X509Certificate2(cert.GetRawCertData()));
+                    result.Add(new X509Certificate2(cert));
                 return true;
             };
 

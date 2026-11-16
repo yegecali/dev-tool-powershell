@@ -37,5 +37,10 @@ Register-DevToolCommand 'Kafka' 'Kafka local (KRaft o ZooKeeper): broker, topico
         New-DevToolParam MaxMessages -Type int -Help 'Cantidad maxima de mensajes (timeout 10 s)'
         New-DevToolParam FromBeginning -Type switch -Help 'Leer desde el inicio del topico'
         New-DevToolParam Group -Help 'Consumer group'
-    ) -Run { param($p, $ctx) Receive-KafkaMessage (Get-KafkaCtxConfig $ctx) $p.Topic -FromBeginning:$p.FromBeginning -Group $p.Group -MaxMessages $p.MaxMessages }
+    ) -Run {
+        param($p, $ctx)
+        # Validar el modo antes de resolver instalaciones locales de Java/Kafka.
+        if ($p.MaxMessages -le 0) { Assert-Interactive 'El consumer continuo de Kafka' 'Usa -MaxMessages N para leer N mensajes y terminar.' }
+        Receive-KafkaMessage (Get-KafkaCtxConfig $ctx) $p.Topic -FromBeginning:$p.FromBeginning -Group $p.Group -MaxMessages $p.MaxMessages
+    }
 )
