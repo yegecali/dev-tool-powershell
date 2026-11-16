@@ -61,7 +61,8 @@ Describe 'Servicios en segundo plano' {
 
     It 'levanta oculto, registra el PID y escribe el log' {
         $proc = Start-ManagedService -Name 'test-svc' -FilePath (Get-Command powershell).Source -ArgumentList @('-NoProfile', '-Command', $server) -WindowMode 'auto'
-        Wait-ManagedService -Name 'test-svc' -Process $proc -TimeoutSeconds 30 -Label 'test' -Ready { Test-TcpPort 'localhost' $port }
+        # El listener usa IPv4; localhost puede resolver a ::1 en PowerShell 7.
+        Wait-ManagedService -Name 'test-svc' -Process $proc -TimeoutSeconds 30 -Label 'test' -Ready { Test-TcpPort '127.0.0.1' $port }
         $state = Get-ManagedServiceState 'test-svc'
         $state.Alive | Should -BeTrue
         $state.Mode | Should -Be 'hidden'
@@ -71,7 +72,7 @@ Describe 'Servicios en segundo plano' {
     It 'Stop mata el arbol de procesos registrado y limpia el estado' {
         Stop-ManagedService 'test-svc' | Should -BeTrue
         Start-Sleep -Milliseconds 800
-        Test-TcpPort 'localhost' $port | Should -BeFalse
+        Test-TcpPort '127.0.0.1' $port | Should -BeFalse
         Get-ManagedServiceState 'test-svc' | Should -BeNullOrEmpty
     }
 
