@@ -53,6 +53,15 @@ function Get-JiraErrorMessage {
     try { $status = [int]$ErrorRecord.Exception.Response.StatusCode } catch { }
     $parts = @()
     $detail = if ($ErrorRecord.ErrorDetails) { $ErrorRecord.ErrorDetails.Message }
+    # Windows PowerShell no siempre llena ErrorDetails: el motivo que manda Atlassian esta en el cuerpo
+    if (-not $detail) {
+        try {
+            $stream = $ErrorRecord.Exception.Response.GetResponseStream()
+            if ($stream.CanSeek) { [void]$stream.Seek(0, 'Begin') }
+            $detail = (New-Object IO.StreamReader($stream)).ReadToEnd()
+        }
+        catch { }
+    }
     if ($detail) {
         try {
             $j = $detail | ConvertFrom-Json
@@ -69,6 +78,20 @@ function Get-JiraErrorMessage {
         default { if ($status) { "HTTP $status. " } else { '' } }
     }
     "${Product}: $prefix$($parts -join ' | ')"
+}
+
+# Windows PowerShell 5.1 descarta el header Cookie pasado en -Headers (usa su propio contenedor de cookies, vacio):
+# Atlassian recibia la peticion sin sesion (401, o datos de acceso anonimo si el sitio lo permite). Las cookies
+# del header ("a=1; b=2") van en el contenedor de una WebSession para el host del sitio.
+function New-AtlassianWebSession($Cfg) {
+    $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $siteHost = ([uri]$Cfg.BaseUrl).Host
+    foreach ($pair in "$($Cfg.Headers.Cookie)" -split ';') {
+        $kv = $pair.Trim() -split '=', 2
+        if ($kv.Count -ne 2 -or -not $kv[0]) { continue }
+        $session.Cookies.Add((New-Object Net.Cookie($kv[0].Trim(), $kv[1].Trim(), '/', $siteHost)))
+    }
+    $session
 }
 
 function Invoke-JiraApi {
@@ -94,7 +117,10 @@ function Invoke-JiraApi {
     }
 
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $params = @{ Uri = $uri; Method = $Method; Headers = $Cfg.Headers; TimeoutSec = $Cfg.TimeoutSec; MaximumRedirection = 0 }
+    $session = New-AtlassianWebSession $Cfg
+    $headers = @{}
+    foreach ($h in $Cfg.Headers.GetEnumerator()) { if ($h.Key -ne 'Cookie') { $headers[$h.Key] = $h.Value } }
+    $params = @{ Uri = $uri; Method = $Method; Headers = $headers; WebSession = $session; TimeoutSec = $Cfg.TimeoutSec; MaximumRedirection = 0 }
     if ($null -ne $json) {
         $params.Body = [Text.Encoding]::UTF8.GetBytes($json)
         $params.ContentType = 'application/json; charset=utf-8'

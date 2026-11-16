@@ -3,27 +3,41 @@
   "profiles": [
     {
       "name": "personal",
-      "description": "Proyectos propios, sin proxy",
+      "description": "Proyectos propios",
       "java": "21",
-      "maven": "3.9.9",
-      "proxy": null,
+      "maven": "3.10.1",
       "env": {}
     },
     {
       "name": "empresa-ejemplo",
       "description": "Plantilla: copia y ajusta para cada empresa",
-      "java": "17",
-      "maven": "3.9.9",
+      "java": "21",
+      "maven": "3.8.6",
       "mavenSettings": "ejemplo-empresa",
       "domainsFile": "domains.json",
       "installCerts": false,
-      "proxy": {
-        "http": "http://proxy.empresa.com:8080",
-        "https": "http://proxy.empresa.com:8080",
-        "noProxy": "localhost,127.0.0.1,.empresa.com"
-      },
       "env": {
         "NEXUS_USER": "mi.usuario"
+      }
+    },
+    {
+      "name": "empresa-a",
+      "description": "Ejemplo: JDK 21 + Maven 3.10.1 + settings.xml empresa-a",
+      "java": "21",
+      "maven": "3.10.1",
+      "mavenSettings": "empresa-a",
+      "env": {
+        "EMPRESA_A_REPO_USER": "usuario.a"
+      }
+    },
+    {
+      "name": "empresa-b",
+      "description": "Ejemplo: JDK 25 + Maven 3.8.6 + settings.xml empresa-b",
+      "java": "25",
+      "maven": "3.8.6",
+      "mavenSettings": "empresa-b",
+      "env": {
+        "EMPRESA_B_REPO_USER": "usuario.b"
       }
     }
   ]

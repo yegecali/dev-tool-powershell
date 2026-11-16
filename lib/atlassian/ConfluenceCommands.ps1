@@ -1,13 +1,13 @@
 # Comando Confluence.
 
 $confPage = {
-    New-DevToolParam PageId -Help 'Id de la pagina'
+    New-DevToolParam PageId -Help 'Id o URL de la pagina'
     New-DevToolParam Title -Help 'Titulo de la pagina (alternativa a -PageId)'
     New-DevToolParam Space -Help 'Clave del espacio (default: defaultSpace)'
 }
 
 $confBody = {
-    New-DevToolParam InputFile -Help 'Archivo .md (se convierte) o .html/.xml (tal cual)'
+    New-DevToolParam InputFile -Help 'Archivo .md (mismo Markdown que Jira: :::info, {status:X|color}, tablas, codigo) o .html/.xml (tal cual)'
     New-DevToolParam Content -Help 'Contenido en Markdown'
 }
 
@@ -21,7 +21,7 @@ Register-DevToolCommand 'Confluence' 'Confluence Cloud: leer, buscar y publicar 
         New-DevToolParam Space -Help 'Clave del espacio (default: defaultSpace)'
     ) -Run { param($p, $ctx) Show-ConfluencePages (Get-ConfluenceConfig $ctx.ConfluenceConfigPath) $p.Space }
     New-DevToolAction 'Children' 'Paginas hijas' -Params @(
-        New-DevToolParam PageId -Required -Help 'Id de la pagina'
+        New-DevToolParam PageId -Required -Help 'Id o URL de la pagina'
     ) -Run { param($p, $ctx) Show-ConfluenceChildren (Get-ConfluenceConfig $ctx.ConfluenceConfigPath) $p.PageId }
     New-DevToolAction 'Search' 'Busca paginas (texto libre o CQL si contiene = o ~)' -Params @(
         New-DevToolParam Search -Required -Help 'Texto o CQL'
@@ -35,7 +35,7 @@ Register-DevToolCommand 'Confluence' 'Confluence Cloud: leer, buscar y publicar 
     New-DevToolAction 'Create' 'Crea una pagina' -Effect write -Params @(
         New-DevToolParam Title -Required -Help 'Titulo'
         New-DevToolParam Space -Help 'Clave del espacio (default: defaultSpace)'
-        New-DevToolParam ParentId -Help 'Pagina padre (default: defaultParentId)'
+        New-DevToolParam ParentId -Help 'Id o URL de la pagina padre (default: defaultParentId); sin -Space usa el espacio del padre'
         (& $confBody)
     ) -Run {
         param($p, $ctx)
@@ -54,7 +54,7 @@ Register-DevToolCommand 'Confluence' 'Confluence Cloud: leer, buscar y publicar 
         (& $confBody)
         New-DevToolParam Title -Help 'Titulo (default: nombre del archivo)'
         New-DevToolParam Space -Help 'Clave del espacio (default: defaultSpace)'
-        New-DevToolParam ParentId -Help 'Pagina padre'
+        New-DevToolParam ParentId -Help 'Id o URL de la pagina padre'
         New-DevToolParam Append -Type switch -Help 'Si existe, agregar al final'
     ) -Run {
         param($p, $ctx)

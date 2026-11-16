@@ -94,6 +94,7 @@ function Show-ConfluencePages {
 function Show-ConfluenceChildren {
     param($Cfg, [string]$PageId)
     if (-not $PageId) { throw 'Falta la pagina (-PageId).' }
+    $PageId = Resolve-ConfluencePageId $PageId
     Write-Log "Paginas hijas de $PageId" -Level Step
     $children = @(Get-ConfluencePaged $Cfg "/wiki/api/v2/pages/$PageId/children" @{ limit = 100 })
     if ($children.Count -eq 0) { Write-Log 'No tiene paginas hijas.' -Level Warn; return , @() }
@@ -127,8 +128,19 @@ function Find-ConfluencePageByTitle {
     if ($res.Count -gt 0) { $res[0] }
 }
 
+# Id de pagina desde el id o la URL que se copia del navegador:
+#   .../wiki/spaces/DEV/pages/123456/Titulo, .../pages/viewpage.action?pageId=123456, .../pages/edit-v2/123456
+function Resolve-ConfluencePageId([string]$Ref) {
+    if (-not $Ref) { return $Ref }
+    $Ref = $Ref.Trim()
+    if ($Ref -match '^\d+$') { return $Ref }
+    if ($Ref -match '[?&]pageId=(\d+)' -or $Ref -match '/pages/(?:edit-v2/|edit/)?(\d+)(?:[/?#]|$)') { return $Matches[1] }
+    throw (New-UsageError "No se reconoce la pagina '$Ref': usa el id o la URL de la pagina (.../pages/<id>/...).")
+}
+
 function Get-ConfluencePage {
     param($Cfg, [string]$PageId, [string]$Title, [string]$Space)
+    $PageId = Resolve-ConfluencePageId $PageId
     if (-not $PageId) {
         if (-not $Title) { throw 'Indica la pagina con -PageId o -Title.' }
         $found = Find-ConfluencePageByTitle $Cfg $Title $Space

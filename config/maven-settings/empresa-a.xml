@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ejemplo "empresa-a": todo pasa por un unico mirror (aqui Maven Central; en una empresa real, su Nexus o
+  Artifactory) y los artefactos se guardan en un repositorio local propio para no mezclarlos con otras empresas.
+  Credenciales: por variables de entorno (definelas con "env" del perfil en profiles.json), nunca en el XML.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+
+  <localRepository>${user.home}/.m2/repository-empresa-a</localRepository>
+
+  <servers>
+    <server>
+      <id>empresa-a-mirror</id>
+      <username>${env.EMPRESA_A_REPO_USER}</username>
+      <password>${env.EMPRESA_A_REPO_PASSWORD}</password>
+    </server>
+  </servers>
+
+  <mirrors>
+    <mirror>
+      <id>empresa-a-mirror</id>
+      <name>Mirror de empresa-a (Maven Central)</name>
+      <mirrorOf>*</mirrorOf>
+      <url>https://repo1.maven.org/maven2/</url>
+    </mirror>
+  </mirrors>
+
+  <profiles>
+    <profile>
+      <id>empresa-a</id>
+      <properties>
+        <empresa>empresa-a</empresa>
+        <maven.compiler.release>21</maven.compiler.release>
+      </properties>
+    </profile>
+  </profiles>
+
+  <activeProfiles>
+    <activeProfile>empresa-a</activeProfile>
+  </activeProfiles>
+</settings>

@@ -12,7 +12,8 @@ solo lugar:
 - **Diagnóstico:** `Doctor` revisa todo el entorno y `Config Validate` revisa la configuración.
 
 > Este documento explica **cómo funciona, cómo configurarlo y cómo mantenerlo**. La referencia completa de
-> invocación sin interacción (agentes, CI, scripts) está en [AGENTS.md](AGENTS.md).
+> invocación sin interacción (agentes, CI, scripts) está en [AGENTS.md](AGENTS.md). Para usarlo desde GitHub Copilot
+> (agentes, prompts y skills en VS Code e IntelliJ): [docs/copilot.md](docs/copilot.md).
 
 ---
 
@@ -119,8 +120,11 @@ administrador.
 | `hidden` | Siempre sin ventana, con la salida en `%LOCALAPPDATA%\dev-tool\services\<servicio>.log` |
 
 dev-tool guarda el PID de cada servicio que levanta. `Stop` detiene exactamente ese proceso, y si el arranque
-falla, el error muestra el final del log. Kafka: el primer `Start` en modo KRaft formatea el storage, y conviene
-una ruta corta (`C:\kafka`). H2: `Download` baja el jar; las consultas funcionan con el servidor arriba (por
+falla, el error muestra el final del log. Kafka: el primer `Start` en modo KRaft formatea el storage. dev-tool
+lanza Kafka con `java -cp libs\*` (no usa los `.bat` de `bin\windows`, que fallan con rutas largas y dependen de
+`wmic`), y sus logs van a `logDir` (por defecto `%LOCALAPPDATA%\dev-tool\services\kafka-logs`). En Windows, Kafka se
+cae al borrar un tópico (KAFKA-1194): `Kafka DeleteTopic` lo detecta, borra las carpetas del tópico y lo vuelve a
+levantar. Redis: con builds de Cygwin (traen `cygwin1.dll`) la ruta de `configFile` se pasa como `/cygdrive/c/...`. H2: `Download` baja el jar; las consultas funcionan con el servidor arriba (por
 TCP) o apagado (abre el archivo directamente).
 
 ### 4.6 Jira y Confluence
@@ -280,7 +284,7 @@ Todas las rutas aceptan `%VARIABLES%` y pueden ser relativas al archivo. Cada ar
 | `domains.json` | `domains`: `"host"`, `"host:puerto"`, `"https://host/..."` u `{host, port, alias, enabled}` |
 | `maven-settings\*.xml` | un `settings.xml` por empresa (`localRepository` propio y credenciales con `${env.VAR}` recomendados) |
 | `redis.json` | `home`, `serverExe`, `cliExe`, `configFile`, `host`, `port`, `password`, `startupTimeoutSeconds`, `window` |
-| `kafka.json` | `home` (ruta corta), `mode` (`kraft`/`zookeeper`), `serverConfig`, `bootstrapServer`, `javaVersion`/`javaHome`, `defaultPartitions`, `defaultReplicationFactor`, `topics`, `startupTimeoutSeconds`, `window` |
+| `kafka.json` | `home`, `mode` (`kraft`/`zookeeper`), `serverConfig`, `logDir`, `bootstrapServer`, `javaVersion`/`javaHome`, `defaultPartitions`, `defaultReplicationFactor`, `topics`, `startupTimeoutSeconds`, `window` |
 | `h2.json` | `jar`, `version`, `javaVersion`, `baseDir`, `tcpPort` (9192), `webPort`, `tcpPassword`, `allowOthers`, `ifNotExists`, `default`, `databases[{name, user, password, urlOptions, initScripts}]`, `window` |
 | `jira.json` / `confluence.json` | `baseUrl`, `email`, `cookieName`, `cookie` (`%JIRA_SESSION_TOKEN%`); Jira: `subtaskIssueType`; Confluence: `defaultSpace`, `defaultParentId`, `outputDir`, `documents[{file, title, space, parentId}]`. Ambos en `.gitignore` |
 
@@ -313,7 +317,6 @@ Convenciones:
 | `java` sigue siendo otra versión | Otro JDK en el PATH de sistema va antes. `dev-tool Doctor` lo detecta |
 | "No se puede cargar el archivo dev-tool.ps1" | Política de ejecución: usa `dev-tool.cmd` o `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
 | Jira/Confluence: "cookie vencida" | Copia una cookie nueva del navegador |
-| Kafka: "input line is too long" | Mueve Kafka a `C:\kafka` |
 | Un servicio no levanta | `dev-tool <Servicio> Logs` (en modo oculto) o la ventana del servicio |
 | "Address already in use" | `dev-tool Port Who -Port <n>` |
 | Una clave de config "no hace nada" | `dev-tool Config Validate`: probablemente está mal escrita |

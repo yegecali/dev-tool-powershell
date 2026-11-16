@@ -248,7 +248,8 @@ if ($exitCode -eq 0 -and $invocation) {
             hint          = Get-ErrorHint ("$msg " + $(if ($failure) { $failure.Output -join ' ' } else { '' }))
             failedCommand = $(if ($failure) { $failure.Command } else { $null })
             failedExit    = $(if ($failure) { $failure.ExitCode } else { $null })
-            failedOutput  = $(if ($failure) { @($failure.Output | Where-Object { "$_".Trim() } | Select-Object -Last 15) } else { $null })
+            # [string]: las lineas de Get-Content (final del log del servicio) cuelgan ConvertTo-Json
+            failedOutput  = $(if ($failure) { @($failure.Output | Where-Object { "$_".Trim() } | Select-Object -Last 15 | ForEach-Object { [string]$_ }) } else { $null })
         }
         # Comandos de diagnostico (Doctor, Config Validate, Dev Test/Lint) dejan su detalle aunque fallen
         if ($null -ne $script:ResultData) { $data = $script:ResultData }

@@ -1,23 +1,5 @@
 # Jira: sesion, tickets y subtareas.
 
-# Texto plano -> Atlassian Document Format (la API v3 exige ADF en description y comentarios).
-# Lineas en blanco separan parrafos; saltos de linea simples se mantienen. Acepta "\n" literal.
-function ConvertTo-JiraAdf {
-    param([string]$Text)
-    $normalized = ($Text -replace '\\n', "`n") -replace "`r`n", "`n"
-    $paragraphs = New-Object System.Collections.Generic.List[object]
-    foreach ($block in ($normalized -split "`n[ \t]*`n")) {
-        $nodes = New-Object System.Collections.Generic.List[object]
-        $lines = @($block -split "`n")
-        for ($i = 0; $i -lt $lines.Count; $i++) {
-            if ($lines[$i]) { $nodes.Add(@{ type = 'text'; text = $lines[$i] }) }
-            if ($i -lt $lines.Count - 1 -and $nodes.Count -gt 0) { $nodes.Add(@{ type = 'hardBreak' }) }
-        }
-        if ($nodes.Count -gt 0) { $paragraphs.Add(@{ type = 'paragraph'; content = $nodes.ToArray() }) }
-    }
-    @{ type = 'doc'; version = 1; content = $paragraphs.ToArray() }
-}
-
 function Get-JiraMyself {
     param($Cfg)
     if (-not $script:JiraMyself) {

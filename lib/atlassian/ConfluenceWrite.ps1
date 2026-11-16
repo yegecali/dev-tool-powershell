@@ -7,9 +7,11 @@ function Get-ConfluencePageResult($Cfg, $Page, [string]$Operation) {
 function New-ConfluencePage {
     param($Cfg, [string]$Title, [string]$Space, [string]$ParentId, [string]$Storage)
     if (-not $Title) { throw 'Falta el titulo (-Title).' }
-    if (-not $ParentId) { $ParentId = $Cfg.DefaultParentId }
+    $ParentId = Resolve-ConfluencePageId $(if ($ParentId) { $ParentId } else { $Cfg.DefaultParentId })
+    # Hija de una pagina sin -Space: va al espacio del padre
+    $spaceId = if ($ParentId -and -not $Space) { (Invoke-JiraApi $Cfg -Path "/wiki/api/v2/pages/$ParentId").spaceId } else { Resolve-ConfluenceSpaceId $Cfg $Space }
     $body = @{
-        spaceId = (Resolve-ConfluenceSpaceId $Cfg $Space)
+        spaceId = $spaceId
         status  = 'current'
         title   = $Title
         body    = @{ representation = 'storage'; value = $Storage }
@@ -76,7 +78,7 @@ function Publish-ConfluenceDocuments {
 function Add-ConfluenceComment {
     param($Cfg, [string]$PageId, [string]$Title, [string]$Space, [string]$Content)
     if (-not $Content) { throw 'Falta el comentario (-Content).' }
-    if (-not $PageId) { $PageId = (Get-ConfluencePage $Cfg -Title $Title -Space $Space).id }
+    $PageId = if ($PageId) { Resolve-ConfluencePageId $PageId } else { (Get-ConfluencePage $Cfg -Title $Title -Space $Space).id }
     $res = Invoke-JiraApi $Cfg -Method POST -Path '/wiki/api/v2/footer-comments' -Body @{
         pageId = $PageId; body = @{ representation = 'storage'; value = (ConvertTo-ConfluenceStorage $Content) }
     }

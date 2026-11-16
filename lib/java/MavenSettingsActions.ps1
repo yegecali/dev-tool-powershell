@@ -39,7 +39,7 @@ function Use-M2SettingsProfile {
 function Show-M2Backups {
     param($Cfg)
     Write-Log "Backups en $($Cfg.BackupDir)" -Level Step
-    $backups = Get-M2Backups $Cfg
+    $backups = @(Get-M2Backups $Cfg)
     if ($backups.Count -eq 0) { Write-Log 'No hay backups.' -Level Warn; return , @() }
     for ($i = 0; $i -lt $backups.Count; $i++) { Write-Log ("[{0}] {1}" -f ($i + 1), $backups[$i].Name) }
     , @(for ($i = 0; $i -lt $backups.Count; $i++) { [ordered]@{ index = $i + 1; name = $backups[$i].Name; path = $backups[$i].FullName } })
@@ -48,7 +48,7 @@ function Show-M2Backups {
 # -Backup: 'last', el numero de la lista de Backups, el nombre del archivo o una ruta.
 function Restore-M2Settings {
     param($Cfg, [string]$Backup = 'last')
-    $backups = Get-M2Backups $Cfg
+    $backups = @(Get-M2Backups $Cfg)
     $n = 0
     $file = if ($Backup -eq 'last' -or -not $Backup) { $backups | Select-Object -First 1 }
     elseif ([int]::TryParse($Backup, [ref]$n) -and $n -ge 1 -and $n -le $backups.Count) { $backups[$n - 1] }

@@ -62,5 +62,32 @@ function Remove-KafkaTopic {
     $res = Invoke-KafkaTool $Cfg 'kafka-topics' @('--bootstrap-server', $Cfg.Bootstrap, '--delete', '--topic', $Topic)
     if ($res.ExitCode -ne 0) { throw "No se pudo eliminar '$Topic': $((Select-KafkaOutput $res.Output) -join ' ')" }
     Write-Log "Topico '$Topic' eliminado." -Level Ok
-    [ordered]@{ deleted = $Topic }
+    $restarted = Repair-KafkaAfterDelete $Cfg $Topic
+    [ordered]@{ deleted = $Topic; brokerRestarted = $restarted }
+}
+
+# Kafka en Windows (KAFKA-1194): al borrar un topico el broker renombra la carpeta de cada particion con los
+# archivos abiertos, Windows lo rechaza y el broker se apaga; al volver a arrancar encuentra esas carpetas y
+# se cae otra vez. Si se cayo: borra solo las carpetas de ese topico y lo levanta de nuevo.
+function Repair-KafkaAfterDelete($Cfg, [string]$Topic) {
+    $deadline = (Get-Date).AddSeconds(10)
+    while ((Get-Date) -lt $deadline -and (Test-TcpPort $Cfg.BrokerHost $Cfg.BrokerPort)) { Start-Sleep -Milliseconds 500 }
+    if (Test-TcpPort $Cfg.BrokerHost $Cfg.BrokerPort) { return $false }
+
+    Write-Log "Kafka se detuvo al borrar '$Topic' (limitacion de Kafka en Windows): se limpian sus carpetas y se reinicia." -Level Warn
+    Stop-KafkaServer $Cfg
+    Remove-KafkaTopicDirs $Cfg $Topic
+    [void](Start-KafkaServer $Cfg)
+    $true
+}
+
+# Carpetas de las particiones del topico (<topic>-N y <topic>-N.<id>-delete) en los log.dirs del broker.
+function Remove-KafkaTopicDirs($Cfg, [string]$Topic) {
+    $pattern = '^' + [regex]::Escape($Topic) + '-\d+(\.[0-9a-f]+-delete)?$'
+    foreach ($dir in Get-KafkaDataDirs $Cfg) {
+        foreach ($d in @(Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $pattern })) {
+            Remove-Item $d.FullName -Recurse -Force
+            Write-Log "Eliminada $($d.FullName)"
+        }
+    }
 }

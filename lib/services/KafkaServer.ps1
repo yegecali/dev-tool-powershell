@@ -1,16 +1,22 @@
 # Kafka: arranque (con formateo del storage KRaft), parada y estado del broker.
 
-# En KRaft el directorio de logs debe formatearse una vez con un cluster id.
-function Initialize-KafkaStorage {
-    param($Cfg)
+# Carpetas de datos del broker (log.dirs del server.properties) como rutas de Windows.
+function Get-KafkaDataDirs($Cfg) {
     $logDirs = Get-PropertiesValue $Cfg.ServerConfig 'log.dirs'
     if (-not $logDirs) { $logDirs = Get-PropertiesValue $Cfg.ServerConfig 'log.dir' }
     if (-not $logDirs) { $logDirs = '/tmp/kafka-logs' }
-    $dir = $logDirs.Split(',')[0].Trim()
-    # Java resuelve "/tmp/..." contra la unidad actual (WorkingDirectory = home de Kafka)
-    if ($dir.StartsWith('/')) { $dir = [IO.Path]::GetPathRoot($Cfg.Home).TrimEnd('\') + $dir.Replace('/', '\') }
-    elseif (-not [IO.Path]::IsPathRooted($dir)) { $dir = Join-Path $Cfg.Home $dir }
+    foreach ($d in $logDirs.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ }) {
+        # Java resuelve "/tmp/..." contra la unidad actual (WorkingDirectory = home de Kafka)
+        if ($d.StartsWith('/')) { [IO.Path]::GetPathRoot($Cfg.Home).TrimEnd('\') + $d.Replace('/', '\') }
+        elseif (-not [IO.Path]::IsPathRooted($d)) { Join-Path $Cfg.Home $d }
+        else { $d }
+    }
+}
 
+# En KRaft el directorio de logs debe formatearse una vez con un cluster id.
+function Initialize-KafkaStorage {
+    param($Cfg)
+    $dir = @(Get-KafkaDataDirs $Cfg)[0]
     if (Test-Path (Join-Path $dir 'meta.properties')) { return }
 
     Write-Log "Formateando storage KRaft en $dir"
@@ -28,30 +34,30 @@ function Initialize-KafkaStorage {
 function Start-KafkaServer {
     param($Cfg)
     Write-Log "Levantando Kafka ($($Cfg.Mode)) en $($Cfg.Bootstrap)" -Level Step
-    if ($Cfg.Home -match '\s') { Write-Log 'La ruta de Kafka tiene espacios; los .bat de Kafka suelen fallar. Usa algo como C:\kafka.' -Level Warn }
     if (-not (Test-Path $Cfg.ServerConfig)) { throw "No existe el server.properties: $($Cfg.ServerConfig)" }
     if (Test-TcpPort $Cfg.BrokerHost $Cfg.BrokerPort) { Write-Log "Kafka ya esta escuchando en $($Cfg.Bootstrap)." -Level Warn; return Get-KafkaStatus $Cfg }
     if ($script:DryRun) { Write-Log "[DRY-RUN] Se levantaria Kafka con $($Cfg.ServerConfig)"; return }
 
-    Invoke-WithKafkaJava $Cfg {
-        if ($Cfg.Mode -eq 'zookeeper') {
-            if (Test-TcpPort 'localhost' $Cfg.ZookeeperPort) {
-                Write-Log "ZooKeeper ya esta corriendo en el puerto $($Cfg.ZookeeperPort)." -Level Ok
-            }
-            else {
-                $zk = Start-ManagedService -Name 'kafka-zookeeper' -FilePath (Get-KafkaScript $Cfg 'zookeeper-server-start') -ArgumentList @($Cfg.ZookeeperConfig) `
-                    -WorkingDirectory $Cfg.Home -WindowMode $Cfg.Window -Title 'ZooKeeper' -Batch
-                Wait-ManagedService -Name 'kafka-zookeeper' -Process $zk -TimeoutSeconds $Cfg.TimeoutSec -Label 'ZooKeeper' -Ready { Test-TcpPort 'localhost' $Cfg.ZookeeperPort }
-                Write-Log 'ZooKeeper levantado.' -Level Ok
-            }
+    if ($Cfg.Mode -eq 'zookeeper') {
+        if (Test-TcpPort 'localhost' $Cfg.ZookeeperPort) {
+            Write-Log "ZooKeeper ya esta corriendo en el puerto $($Cfg.ZookeeperPort)." -Level Ok
         }
         else {
-            Initialize-KafkaStorage $Cfg
+            $c = Get-KafkaJavaCommand $Cfg 'zookeeper-server-start' @($Cfg.ZookeeperConfig) -Server
+            $zk = Start-ManagedService -Name 'kafka-zookeeper' -FilePath $c.FilePath -ArgumentList $c.ArgumentList `
+                -WorkingDirectory $Cfg.Home -WindowMode $Cfg.Window -Title 'ZooKeeper' -Batch
+            Wait-ManagedService -Name 'kafka-zookeeper' -Process $zk -TimeoutSeconds $Cfg.TimeoutSec -Label 'ZooKeeper' -Ready { Test-TcpPort 'localhost' $Cfg.ZookeeperPort }
+            Write-Log 'ZooKeeper levantado.' -Level Ok
         }
-        $broker = Start-ManagedService -Name 'kafka' -FilePath (Get-KafkaScript $Cfg 'kafka-server-start') -ArgumentList @($Cfg.ServerConfig) `
-            -WorkingDirectory $Cfg.Home -WindowMode $Cfg.Window -Title 'Kafka' -Batch
-        Wait-ManagedService -Name 'kafka' -Process $broker -TimeoutSeconds $Cfg.TimeoutSec -Label 'Kafka' -Ready { Test-TcpPort $Cfg.BrokerHost $Cfg.BrokerPort }
     }
+    else {
+        Initialize-KafkaStorage $Cfg
+    }
+    $c = Get-KafkaJavaCommand $Cfg 'kafka-server-start' @($Cfg.ServerConfig) -Server
+    $broker = Start-ManagedService -Name 'kafka' -FilePath $c.FilePath -ArgumentList $c.ArgumentList `
+        -WorkingDirectory $Cfg.Home -WindowMode $Cfg.Window -Title 'Kafka' -Batch
+    Wait-ManagedService -Name 'kafka' -Process $broker -TimeoutSeconds $Cfg.TimeoutSec -Label 'Kafka' -Ready { Test-TcpPort $Cfg.BrokerHost $Cfg.BrokerPort }
+    Write-Log "Logs del broker: $($Cfg.LogDir)"
     Write-Log "Kafka levantado ($($Cfg.Bootstrap))." -Level Ok
     Get-KafkaStatus $Cfg
 }
@@ -82,8 +88,8 @@ function Get-KafkaStatus($Cfg) {
     $zk = if ($Cfg.Mode -eq 'zookeeper') { Test-TcpPort 'localhost' $Cfg.ZookeeperPort } else { $null }
     [ordered]@{
         running = (Test-TcpPort $Cfg.BrokerHost $Cfg.BrokerPort); bootstrap = $Cfg.Bootstrap; mode = $Cfg.Mode
-        zookeeperRunning = $zk; home = $Cfg.Home; homeExists = (Test-Path $Cfg.BinDir); serverConfig = $Cfg.ServerConfig
-        javaHome = $Cfg.JavaHome; service = (Get-ManagedServiceInfo 'kafka')
+        zookeeperRunning = $zk; home = $Cfg.Home; homeExists = (Test-Path $Cfg.LibDir); serverConfig = $Cfg.ServerConfig
+        javaHome = $Cfg.JavaHome; logDir = $Cfg.LogDir; service = (Get-ManagedServiceInfo 'kafka')
     }
 }
 
@@ -91,7 +97,7 @@ function Show-KafkaStatus {
     param($Cfg)
     Write-Log "Estado de Kafka ($($Cfg.Mode))" -Level Step
     $s = Get-KafkaStatus $Cfg
-    Write-Log "Home: $($Cfg.Home) $(if ($s.homeExists) { '(ok)' } else { '(NO EXISTE bin\windows)' })"
+    Write-Log "Home: $($Cfg.Home) $(if ($s.homeExists) { '(ok)' } else { '(NO EXISTE libs)' })"
     Write-Log "Config: $($Cfg.ServerConfig)"
     if ($Cfg.Mode -eq 'zookeeper') {
         Write-Log "ZooKeeper :$($Cfg.ZookeeperPort) -> $(if ($s.zookeeperRunning) { 'arriba' } else { 'abajo' })" -Level $(if ($s.zookeeperRunning) { 'Ok' } else { 'Warn' })

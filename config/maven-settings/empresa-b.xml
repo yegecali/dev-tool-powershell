@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ejemplo "empresa-b": mirror distinto (aqui el espejo de Maven Central en Google Cloud; en una empresa real,
+  su Nexus o Artifactory), repositorio local propio, modo offline desactivado y sin descargar snapshots.
+  Credenciales: por variables de entorno (definelas con "env" del perfil en profiles.json), nunca en el XML.
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+
+  <localRepository>${user.home}/.m2/repository-empresa-b</localRepository>
+  <offline>false</offline>
+
+  <servers>
+    <server>
+      <id>empresa-b-mirror</id>
+      <username>${env.EMPRESA_B_REPO_USER}</username>
+      <password>${env.EMPRESA_B_REPO_PASSWORD}</password>
+    </server>
+  </servers>
+
+  <mirrors>
+    <mirror>
+      <id>empresa-b-mirror</id>
+      <name>Mirror de empresa-b (Maven Central en Google Cloud)</name>
+      <mirrorOf>*</mirrorOf>
+      <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+    </mirror>
+  </mirrors>
+
+  <profiles>
+    <profile>
+      <id>empresa-b</id>
+      <properties>
+        <empresa>empresa-b</empresa>
+        <maven.compiler.release>17</maven.compiler.release>
+      </properties>
+      <repositories>
+        <repository>
+          <id>central</id>
+          <url>https://repo1.maven.org/maven2/</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+    </profile>
+  </profiles>
+
+  <activeProfiles>
+    <activeProfile>empresa-b</activeProfile>
+  </activeProfiles>
+</settings>

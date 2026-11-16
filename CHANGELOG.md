@@ -20,6 +20,20 @@ y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sec
 - `error.code` en el resultado JSON (`COOKIE_EXPIRED`, `COOKIE_MISSING`, `COOKIE_INVALID`) para agentes.
 - `Doctor` muestra la vigencia de la cookie y avisa cuando faltan menos de 24 h.
 - Opción "Actualizar cookie de sesión" en los menús de Jira y Confluence.
+- Descripciones y comentarios de Jira en **Markdown** (títulos, código, paneles `:::info`, tablas, listas,
+  estados `{status:X|color}`, negrita, cursiva, enlaces), convertidos a ADF. Nuevos `-DescriptionFile`,
+  `-ValueFile` y `-CommentFile` para textos de varias líneas.
+- Confluence usa el **mismo Markdown que Jira**: paneles `:::info` (tip/note/warning), estados `{status:X|color}`,
+  código con lenguaje, tablas y saltos de línea. `Confluence Read` devuelve esa misma notación, así que una página se
+  puede leer, revisar, editar y volver a publicar sin perder formato. `-PageId`/`-ParentId` aceptan la URL de la
+  página, y `Create` con `-ParentId` y sin `-Space` usa el espacio del padre.
+- **`dev-tool Copilot Install -Path <proyecto>`**: configura GitHub Copilot (VS Code e IntelliJ) en cualquier proyecto
+  para que use dev-tool: instrucciones, agentes `dev-tool` y `atlassian`, 11 prompts y 4 skills, orientados a usar el
+  CLI. No copia los scripts: llaman a dev-tool por `dev-tool.cmd` (si está en el PATH) o por su ruta. `Status` y
+  `Uninstall` respetan los archivos propios del proyecto y los que modificaste. Guía en `docs/copilot.md`.
+- `Env -JavaVersion` / `-MavenVersion` aceptan la carpeta de cualquier instalación (o su `bin`), aunque no esté en
+  `settings.json`.
+- `Jira Search`: busca tickets por JQL o por `-Type`, `-Project` y `-Status` (`-Max`, paginado).
 
 ### Cambiado
 
@@ -28,11 +42,33 @@ y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sec
 - `Doctor`, la instalación de certificados y `SetCookie` se partieron en funciones por responsabilidad
   (chequeos por área; keystore / cadena TLS / importación; leer / verificar / guardar la cookie). Sin cambios de
   comportamiento.
+- **Kafka se lanza con `java -cp libs\*`** en vez de los `.bat` de `bin\windows` (que fallan con rutas largas,
+  dependen de `wmic` y crean `logs\` dentro de la carpeta de Kafka). La clase principal se lee del `.bat`, así que
+  sirve para Kafka 3.x y 4.x. Nuevo `logDir` en `kafka.json` (por defecto `%LOCALAPPDATA%\dev-tool\services\kafka-logs`).
+- Kafka 4.1+: el consumer usa `--formatter-property` y el producer `--reader-property` (con `--property` Kafka 4.4
+  ya no mostraba clave, partición ni timestamp).
+- `config\` apunta a los binarios de `C:\binarios` (JDK 21/25, Maven 3.10.1/3.8.6, Kafka 4.4, Redis 8.10, H2 2.5);
+  Redis usa `config\redis\redis-dev.conf` (sin persistencia, no escribe en la carpeta del binario).
 
 ### Corregido
 
 - Los tests fijaban el modo no interactivo antes de cargar los módulos y se perdía; ahora cualquier `Read-Host`
   durante un test falla de inmediato en vez de colgar la CI.
+- `Kafka DeleteTopic` en Windows dejaba el broker caído y sin poder arrancar (KAFKA-1194): ahora limpia las
+  carpetas del tópico y lo reinicia (`data.brokerRestarted`).
+- `Kafka Produce`: el primer mensaje llegaba con un BOM y las letras no ASCII (ñ, tildes) como `?`.
+- `Kafka Consume` devolvía `ok` aunque el consumer no hubiera llegado a correr.
+- Redis compilado con Cygwin no arrancaba con `configFile` (no entiende rutas `C:\...`).
+- Un servicio que fallaba al arrancar con `-Json` dejaba colgado a dev-tool (las líneas de su log en
+  `error.failedOutput` colgaban `ConvertTo-Json`).
+- `H2 Query` fallaba con consultas de una sola columna.
+- `M2Settings Backups` / `Restore` y el menú fallaban cuando había un solo backup.
+- Confluence: publicar un `.md` bajado con `Read -OutFile` metía en la página el comentario de la fuente y el título;
+  los bloques de código leídos quedaban con una `n` suelta; un `{status:X|color}` dentro de una tabla se partía en dos
+  celdas (también en Jira).
+- **Jira y Confluence no enviaban la cookie**: Windows PowerShell 5.1 descarta el header `Cookie` pasado en
+  `-Headers`, así que Atlassian respondía 401 (o datos de acceso anónimo). Ahora la cookie va en una `WebSession`.
+- Los errores HTTP de Atlassian muestran el motivo que envía el servidor (antes solo "Solicitud incorrecta").
 
 ## [1.0.0] - 2026-11-16
 

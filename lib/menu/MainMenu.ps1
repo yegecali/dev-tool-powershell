@@ -79,7 +79,7 @@ function Show-M2SettingsMenu {
                 3 { [void](Backup-M2Settings $cfg) }
                 4 { Show-M2Backups $cfg }
                 5 {
-                    $backups = Get-M2Backups $cfg
+                    $backups = @(Get-M2Backups $Cfg)
                     if ($backups.Count -eq 0) { throw 'No hay backups.' }
                     $n = Read-MenuChoice 'Backup a restaurar' @($backups | Select-Object -First 15 | ForEach-Object Name) 'Cancelar'
                     if ($n -gt 0) { Restore-M2Settings $cfg ([string]$n) }

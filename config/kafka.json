@@ -1,8 +1,9 @@
 {
   "$schema": "./schemas/kafka.schema.json",
-  "home": "C:\\kafka",
+  "home": "C:\\binarios\\kafka_2.13-4.4.0",
   "mode": "kraft",
   "serverConfig": "",
+  "logDir": "%LOCALAPPDATA%\\dev-tool\\services\\kafka-logs",
   "zookeeperConfig": "config\\zookeeper.properties",
   "zookeeperPort": 2181,
   "bootstrapServer": "localhost:9092",

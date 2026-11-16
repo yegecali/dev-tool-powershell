@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/h2.schema.json",
-  "jar": "",
-  "version": "2.3.232",
+  "jar": "C:\\binarios\\h2-2.5.252.jar",
+  "version": "2.5.252",
   "javaVersion": "21",
   "javaHome": "",
   "baseDir": "%USERPROFILE%\\h2\\data",

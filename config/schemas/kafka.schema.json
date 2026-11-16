@@ -9,6 +9,7 @@
     "home": { "type": "string", "minLength": 1, "description": "Carpeta de Kafka (ruta corta y sin espacios, p.ej. C:\\kafka)." },
     "mode": { "type": "string", "enum": ["kraft", "zookeeper"] },
     "serverConfig": { "type": "string", "description": "Vacio = automatico segun version." },
+    "logDir": { "type": "string", "description": "Carpeta de los logs del broker (server.log). Por defecto %LOCALAPPDATA%\\dev-tool\\services\\kafka-logs." },
     "zookeeperConfig": { "type": "string" },
     "zookeeperPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
     "bootstrapServer": { "type": "string", "pattern": "^[^,:]+:\\d+(,[^,:]+:\\d+)*$" },

@@ -14,9 +14,9 @@ function ConvertFrom-H2ShellOutput([string[]]$Lines) {
     $end = [Array]::FindIndex([string[]]$lines, [Predicate[string]] { param($l) $l -match '^\(\d+ rows?, ' })
     if ($end -lt 1) { return , @() }
     $split = { param($l) @($l -split ' \| ' | ForEach-Object { $_.Trim() }) }
-    $header = & $split $lines[0]
+    $header = @(& $split $lines[0])
     $rows = for ($i = 1; $i -lt $end; $i++) {
-        $cells = & $split $lines[$i]
+        $cells = @(& $split $lines[$i])
         $row = [ordered]@{}
         for ($c = 0; $c -lt $header.Count; $c++) {
             $v = if ($c -lt $cells.Count) { $cells[$c] } else { $null }

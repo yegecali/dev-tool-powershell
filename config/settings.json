@@ -5,18 +5,17 @@
     "default": "21",
     "addToPath": true,
     "versions": [
-      { "name": "21", "home": "C:\\bin\\jdk-21.0.12" },
-      { "name": "17", "home": "C:\\Program Files\\Java\\jdk-17" },
-      { "name": "8", "home": "C:\\Program Files\\Java\\jdk1.8.0_202" }
+      { "name": "21", "home": "C:\\binarios\\jdk-21.0.12.1_windows-x64_bin" },
+      { "name": "25", "home": "C:\\binarios\\jdk-25.0.5.0.2_windows-x64_bin" }
     ]
   },
   "maven": {
-    "default": "3.9.9",
+    "default": "3.10.1",
     "setMavenHome": true,
     "addToPath": true,
     "versions": [
-      { "name": "3.9.9", "home": "C:\\tools\\apache-maven-3.9.9" },
-      { "name": "3.6.3", "home": "C:\\tools\\apache-maven-3.6.3" }
+      { "name": "3.10.1", "home": "C:\\binarios\\apache-maven-3.10.1-bin" },
+      { "name": "3.8.6", "home": "C:\\binarios\\apache-maven-3.8.6-bin" }
     ]
   },
   "mavenSettings": {
@@ -25,10 +24,12 @@
     "profilesDir": "maven-settings",
     "maxBackups": 20,
     "profiles": [
-      { "name": "ejemplo-empresa", "file": "ejemplo-empresa.xml", "description": "Nexus de ejemplo" }
+      { "name": "ejemplo-empresa", "file": "ejemplo-empresa.xml", "description": "Plantilla: Nexus ficticio (no resuelve)" },
+      { "name": "empresa-a", "file": "empresa-a.xml", "description": "Mirror Maven Central, repo local repository-empresa-a, Java 21" },
+      { "name": "empresa-b", "file": "empresa-b.xml", "description": "Mirror Google Cloud, repo local repository-empresa-b, Java 17" }
     ]
   },
-  "discoveryPaths": [],
+  "discoveryPaths": ["C:\\binarios"],
   "certificates": {
     "domainsFile": "domains.json",
     "keystore": "",

@@ -52,6 +52,21 @@ Describe 'Deteccion de cookie desactualizada' {
         $err = { Invoke-JiraApi $cfg -Path '/rest/api/3/myself' } | Should -Throw -PassThru
         $err.Exception.Data['DevToolCode'] | Should -Be 'COOKIE_EXPIRED'
     }
+    It 'envia la cookie en una WebSession (PowerShell 5.1 descarta el header Cookie de -Headers)' {
+        Mock Invoke-RestMethod { [pscustomobject]@{ displayName = 'ok' } }
+        $cfg = Get-JiraConfig (New-AtlassianConfig 'j5.json' 'opaca')
+        [void](Invoke-JiraApi $cfg -Path '/rest/api/3/myself')
+        Should -Invoke Invoke-RestMethod -Times 1 -ParameterFilter {
+            -not $Headers.ContainsKey('Cookie') -and
+            $WebSession.Cookies.GetCookies([uri]'https://x.atlassian.net/')['tenant.session.token'].Value -eq 'opaca'
+        }
+    }
+    It 'arma una cookie por cada par del header Cookie completo' {
+        $s = New-AtlassianWebSession ([pscustomobject]@{ BaseUrl = 'https://x.atlassian.net'; Headers = @{ Cookie = 'tenant.session.token=a.b; atlassian.xsrf.token=c' } })
+        $c = $s.Cookies.GetCookies([uri]'https://x.atlassian.net/')
+        $c['tenant.session.token'].Value | Should -Be 'a.b'
+        $c['atlassian.xsrf.token'].Value | Should -Be 'c'
+    }
     It 'sin cookie configurada -> COOKIE_MISSING' {
         $err = { Get-JiraConfig (New-AtlassianConfig 'j3.json' '%DEVTOOL_NO_EXISTE_XYZ%') } | Should -Throw -PassThru
         $err.Exception.Data['DevToolCode'] | Should -Be 'COOKIE_MISSING'

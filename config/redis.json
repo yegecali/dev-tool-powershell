@@ -1,9 +1,9 @@
 {
   "$schema": "./schemas/redis.schema.json",
-  "home": "C:\\bin\\redis",
+  "home": "C:\\binarios\\Redis-8.10.3-Windows-x64-cygwin-with-Service",
   "serverExe": "redis-server.exe",
   "cliExe": "redis-cli.exe",
-  "configFile": "redis.windows.conf",
+  "configFile": "C:\\Projects\\scripts-ps1\\config\\redis\\redis-dev.conf",
   "host": "127.0.0.1",
   "port": 6379,
   "password": "",

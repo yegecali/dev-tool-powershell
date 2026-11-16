@@ -25,6 +25,14 @@ function Assert-RedisFile([string]$Path, [string]$What) {
     if (-not (Test-Path $Path)) { throw "No se encontro $What en $Path. Revisa 'home' en redis.json." }
 }
 
+# Los builds de Redis para Windows compilados con Cygwin (traen cygwin1.dll) no entienden "C:\...":
+# la ruta va como /cygdrive/c/...
+function ConvertTo-RedisPath($Cfg, [string]$Path) {
+    if (-not (Test-Path (Join-Path $Cfg.Home 'cygwin1.dll'))) { return $Path }
+    if ($Path -notmatch '^([A-Za-z]):\\(.*)$') { return $Path }
+    "/cygdrive/$($Matches[1].ToLowerInvariant())/$($Matches[2].Replace('\', '/'))"
+}
+
 function Get-RedisCliArgs($Cfg) {
     $cliArgs = @('-h', $Cfg.Host, '-p', [string]$Cfg.Port)
     if ($Cfg.Password) { $cliArgs += @('-a', $Cfg.Password, '--no-auth-warning') }
@@ -39,7 +47,7 @@ function Start-RedisServer {
 
     $serverArgs = @()
     if ($Cfg.ConfigFile) {
-        if (Test-Path $Cfg.ConfigFile) { $serverArgs += $Cfg.ConfigFile }
+        if (Test-Path $Cfg.ConfigFile) { $serverArgs += ConvertTo-RedisPath $Cfg $Cfg.ConfigFile }
         else { Write-Log "No existe $($Cfg.ConfigFile), se levanta sin archivo de config." -Level Warn }
     }
     $serverArgs += @('--port', [string]$Cfg.Port)

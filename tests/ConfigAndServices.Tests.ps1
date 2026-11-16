@@ -82,3 +82,18 @@ Describe 'Servicios en segundo plano' {
         Remove-ManagedServiceState 'test-fail'
     }
 }
+
+Describe 'settings.xml: backups' {
+    It 'lista y restaura con un solo backup (sin desenrollar el array)' {
+        $dir = Join-Path $TestDrive 'backups'; New-Item -ItemType Directory $dir | Out-Null
+        Set-Content (Join-Path $dir 'settings-20260101-000000-a.xml') '<settings/>'
+        $target = Join-Path $TestDrive 'settings.xml'
+        $cfg = [pscustomobject]@{ BackupDir = $dir; Target = $target; MaxBackups = 20 }
+        $list = Show-M2Backups $cfg
+        @($list).Count | Should -Be 1
+        $list[0].index | Should -Be 1
+        Mock Assert-M2SettingsXml { }
+        { Restore-M2Settings $cfg 1 } | Should -Not -Throw
+        Test-Path $target | Should -BeTrue
+    }
+}

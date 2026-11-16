@@ -13,16 +13,21 @@ function Select-ToolVersion {
     )
     $label = $script:ToolInfo[$Tool].Label
     $versions = @(Get-ToolVersions -Config $Config -ConfigDir $ConfigDir -Tool $Tool)
-    if ($versions.Count -eq 0) { return $null }
     $valid = @($versions | Where-Object Valid)
 
     if ($Requested) {
         if ($AllowAll -and $Requested -match '^(all|todas)$') { return $valid }
-        $found = Find-ToolVersion $versions $Requested
-        if (-not $found) { throw "No hay $label '$Requested' en settings.json. Disponibles: $(($versions | ForEach-Object Name) -join ', ')" }
+        $found = if ($versions.Count) { Find-ToolVersion $versions $Requested }
+        # Una carpeta que no esta en settings.json tambien sirve (p.ej. un JDK en otra ruta de la laptop)
+        if (-not $found) { $found = Get-ToolVersionFromPath $Tool $Requested }
+        if (-not $found) {
+            $names = if ($versions.Count) { ($versions | ForEach-Object Name) -join ', ' } else { 'ninguna' }
+            throw "No hay $label '$Requested' en settings.json (disponibles: $names). Tambien puedes pasar la carpeta de la instalacion."
+        }
         if (-not $found.Valid) { throw "$label '$($found.Name)' no existe en $($found.Home)" }
         return $found
     }
+    if ($versions.Count -eq 0) { return $null }
 
     if ($valid.Count -eq 0) { throw "Ninguna version de $label configurada en settings.json existe en disco." }
     $default = $versions | Where-Object { $_.IsDefault -and $_.Valid } | Select-Object -First 1
@@ -55,6 +60,23 @@ function Select-ToolVersion {
         if ($pick -and $pick.Valid) { return $pick }
         Write-Log 'Opcion invalida o la version no existe en disco.' -Level Warn
     }
+}
+
+# -JavaVersion / -MavenVersion con una carpeta que no esta en settings.json: se usa si tiene bin\java.exe o
+# bin\mvn.cmd. $null si $Requested no parece una ruta.
+function Get-ToolVersionFromPath([string]$Tool, [string]$Requested) {
+    if ($Requested -notmatch '[\\/:]') { return $null }
+    $label = $script:ToolInfo[$Tool].Label
+    $exe = $script:ToolInfo[$Tool].Exe
+    $path = [Environment]::ExpandEnvironmentVariables($Requested.Trim().Trim('"'))
+    if (-not (Test-Path $path -PathType Container)) { throw "No existe la carpeta $path." }
+    $homePath = (Resolve-Path $path).Path.TrimEnd('\')
+    # Se acepta tambien la carpeta bin (C:\jdk\bin -> C:\jdk)
+    if (-not (Test-Path (Join-Path $homePath $exe)) -and (Split-Path $homePath -Leaf) -ieq 'bin') { $homePath = Split-Path $homePath -Parent }
+    if (-not (Test-Path (Join-Path $homePath $exe))) { throw "$homePath no es una instalacion de ${label}: no tiene $exe." }
+    $section = if ($Tool -eq 'java') { 'java' } else { 'maven' }
+    Write-Log "$label en $homePath no esta en settings.json: se usa igual. Para tenerla siempre a mano, agregala a $section.versions." -Level Warn
+    New-ToolEntry -Tool $Tool -HomePath $homePath
 }
 
 # Busca JDKs y Mavens instalados en carpetas comunes, el PATH y JAVA_HOME/M2_HOME.

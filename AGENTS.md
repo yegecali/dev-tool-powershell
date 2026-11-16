@@ -144,7 +144,7 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 | `Kafka DescribeTopic -Topic <t>` | read | `data` = líneas de la descripción |
 | `Kafka CreateTopic -Topic <t> [-Partitions n] [-ReplicationFactor n]` | write | Idempotente |
 | `Kafka CreateTopics` | write | Crea los `topics` de kafka.json |
-| `Kafka DeleteTopic -Topic <t>` | write | **Borra el tópico sin confirmación** |
+| `Kafka DeleteTopic -Topic <t>` | write | **Borra el tópico sin confirmación** → `{deleted, brokerRestarted}`. En Windows Kafka se cae al borrar (KAFKA-1194): dev-tool limpia las carpetas del tópico y lo reinicia (tarda ~20 s); `brokerRestarted` = `true` |
 | `Kafka Produce -Topic <t> (-Message "x" \| -MessageFile <archivo>) [-WithKey]` | write | `-WithKey`: cada mensaje es `clave:valor` → `{topic, sent}` |
 | `Kafka Consume -Topic <t> -MaxMessages n [-FromBeginning] [-Group g]` | read | Timeout 10 s → `data` = `[{timestamp, partition, key, value}]` |
 | `H2 Download` | write | Baja el jar de Maven Central a `~\.m2` |
@@ -162,11 +162,12 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 | `Jira Me` | read | `{displayName, email, accountId, cookieExpiresAt}` |
 | `Jira Cookie` | read | Sin red → `{status (ok\|expiring\|expired\|missing\|unknown), detail, expiresAt}` |
 | `Jira SetCookie (-FromClipboard \| -Cookie "<valor>") [-NoVerify]` | write | Verifica y guarda la cookie → `{storedIn, verified, user, expiresAt}`. Acepta el valor, `nombre=valor`, el header Cookie o una línea de curl. `Confluence SetCookie`/`Cookie` son equivalentes (misma cookie) |
+| `Jira Search (-Jql "<jql>" \| [-Type Task] [-Project KAN] [-Status "<estado>"]) [-Max 50]` | read | `[{key, type, status, summary, assignee, parent, subtasks, updated, url}]`. Sin ningún filtro: exit 2 (Jira rechaza JQL sin restricciones) |
 | `Jira Subtasks -Issue K1[,K2]` | read | `[{key, summary, status, subtasks[{key,type,status,priority,summary}]}]` |
 | `Jira Fields [-Filter texto]` | read | `[{id, name, type, items}]` |
-| `Jira CreateSubtask -Issue K (-Summary "x" \| -SummaryFile <archivo>) [-Description "a\nb"] [-Assignee me\|email\|accountId]` | write | `[{key, summary, url}]` |
-| `Jira UpdateField -Issue K[,K2] -Field <id o nombre> (-Value v \| -ValueJson '<json>') [-Target Issue\|Subtasks\|All]` | write | `-ValueJson null` vacía el campo. El estado no se cambia aquí (transiciones) |
-| `Jira Comment -Issue K[,K2] -Comment "texto" [-Target Issue\|Subtasks\|All]` | write | `[{issue, commentId, url}]` |
+| `Jira CreateSubtask -Issue K (-Summary "x" \| -SummaryFile <archivo>) [-Description "a\nb" \| -DescriptionFile <archivo.md>] [-Assignee me\|email\|accountId]` | write | `[{key, summary, url}]` |
+| `Jira UpdateField -Issue K[,K2] -Field <id o nombre> (-Value v \| -ValueFile <archivo.md> \| -ValueJson '<json>') [-Target Issue\|Subtasks\|All]` | write | `-ValueJson null` vacía el campo. El estado no se cambia aquí (transiciones) |
+| `Jira Comment -Issue K[,K2] (-Comment "texto" \| -CommentFile <archivo.md>) [-Target Issue\|Subtasks\|All]` | write | `[{issue, commentId, url}]` |
 | `Confluence Me` / `Spaces` / `Pages [-Space S]` / `Children -PageId id` | read | Listas `[{id, title, ...}]` |
 | `Confluence Search -Search "texto o CQL" [-Space S]` | read | CQL si contiene `=` o `~` |
 | `Confluence Read (-PageId id \| -Title "T" [-Space S]) [-OutFile ruta\|auto] [-Raw]` | read | `{id, title, version, url, content}` (Markdown) |
@@ -174,6 +175,17 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 | `Confluence Update (-PageId \| -Title) (-InputFile \| -Content) [-Append]` | write | Reemplaza (o agrega al final) |
 | `Confluence Publish [-InputFile f] [-Title "T"] [-Space S] [-ParentId id] [-Append]` | write | Crea o reemplaza por título; sin `-InputFile`/`-Content` publica los `documents` de confluence.json |
 | `Confluence Comment (-PageId \| -Title) -Content "texto"` | write | `{pageId, commentId}` |
+
+**Markdown en Jira y Confluence** (descripciones, comentarios y páginas; se convierte a ADF o al formato de Confluence): `# Título`, bloques de código con
+lenguaje, paneles `:::info` … `:::` (`info`, `note`, `warning`, `success`, `error`), tablas `| A | B |` (con
+`|---|` la primera fila es encabezado), listas `-` y `1.`, `---`, `**negrita**`, `*cursiva*`, código en línea,
+`[texto](url)` y estados `{status:TEXTO|color}` (`neutral`, `purple`, `blue`, `red`, `yellow`, `green`). Para
+textos de varias líneas usa `-DescriptionFile`, `-ValueFile` o `-CommentFile` (UTF-8) en Jira e `-InputFile` en Confluence.
+`Confluence Read` devuelve la página en esta misma notación, así que el flujo para revisar una página es:
+`Read -PageId <url> -OutFile pagina.md` → editar `pagina.md` → `Update -PageId <url> -InputFile pagina.md`
+(el comentario `<!-- Fuente -->` y el `# Título` que agrega `-OutFile` no se publican). Para páginas hijas:
+`Create -Title "X" -ParentId <url del padre> -InputFile x.md` (sin `-Space` usa el espacio del padre).
+`-PageId` y `-ParentId` aceptan el id o la URL de la página.
 
 ### Utilidades
 
@@ -201,6 +213,8 @@ Todas aceptan `-Text "x"` (o pipeline) o `-InputFile <archivo>`, `-OutFile <arch
 | `Help [Comando [Acción]]` | read | Con `-Json`: catálogo completo |
 | `Logs [-Lines n]` | read | Últimas líneas del log de hoy |
 | `Install` / `Uninstall` | write | PATH del usuario |
+| `Copilot Install [-Path <proyecto>] [-Only instructions,agents,prompts,skills] [-Force]` | write | Copia a `<proyecto>\.github` instrucciones, agentes, prompts y skills de Copilot para usar dev-tool (no copia scripts). No pisa archivos existentes ni modificados sin `-Force` → `{project, devtool, files[{kind,file,status}]}` |
+| `Copilot Status [-Path <proyecto>]` / `Copilot Uninstall [-Path <proyecto>] [-Force]` | read / write | Estado por archivo / quita lo que instaló (conserva lo modificado salvo `-Force`) |
 | `Dev Test [-Filter texto] [-OutFile junit.xml] [-Detailed]` | read | `{total, passed, failed, failures[]}` (Pester 5+) |
 | `Dev Lint [-Path ruta]` | read | `{files, errors, warnings, issues[]}` (PSScriptAnalyzer) |
 

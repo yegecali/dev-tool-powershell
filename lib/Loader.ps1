@@ -21,10 +21,10 @@ $devToolLibOrder = [ordered]@{
     'Certificates', 'MavenSettings', 'MavenSettingsActions', 'Profiles', 'ProfileUse', 'JavaCommands'
     services    = 'ServiceState', 'ServiceProcess', 'Redis', 'KafkaConfig', 'KafkaServer', 'KafkaTopics', 'KafkaMessages',
     'KafkaCommands', 'H2Config', 'H2Connection', 'H2Server', 'H2Data', 'H2Commands'
-    atlassian   = 'Cookie', 'Http', 'CookieUpdate', 'JiraIssues', 'JiraFields', 'JiraCommands', 'ConfluenceRead',
+    atlassian   = 'Cookie', 'Http', 'CookieUpdate', 'JiraMarkdown', 'JiraIssues', 'JiraFields', 'JiraSearch', 'JiraCommands', 'ConfluenceRead',
     'ConfluenceMarkdown', 'ConfluenceWrite', 'ConfluenceCommands'
     utils       = 'Encoding', 'Hash', 'Jwt', 'UtilCommands', 'Ports', 'PortActions'
-    diagnostics = 'ConfigSchema', 'ConfigValidate', 'DoctorEnvChecks', 'DoctorServiceChecks', 'Doctor', 'DevTasks'
+    diagnostics = 'ConfigSchema', 'ConfigValidate', 'DoctorEnvChecks', 'DoctorServiceChecks', 'Doctor', 'DevTasks', 'CopilotSetup'
     menu        = 'MenuCore', 'MainMenu', 'ServiceMenus', 'AtlassianMenus', 'UtilMenus'
 }
 
