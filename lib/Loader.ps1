@@ -15,7 +15,7 @@
 # al final, cuando ya existen las funciones que usan sus acciones.
 
 $devToolLibOrder = [ordered]@{
-    core        = 'Config', 'Ui', 'Log', 'Interactive', 'Process', 'Steps', 'Errors', 'System'
+    core        = 'Config', 'Ui', 'Log', 'Notify', 'Interactive', 'Process', 'Steps', 'Errors', 'System'
     registry    = 'Registry', 'Parser', 'Help'
     java        = 'EnvVariables', 'EnvSetup', 'VersionCatalog', 'VersionSelect', 'TlsFetcher', 'Keystore', 'Truststore',
     'Certificates', 'MavenSettings', 'MavenSettingsActions', 'Profiles', 'ProfileUse', 'JavaCommands'

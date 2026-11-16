@@ -289,5 +289,18 @@ if ($jsonMode -or $resultFile) {
     }
     if ($jsonMode) { Write-Output $resultJson }
 }
+# Mismo criterio que el resumen; solo acciones resueltas, sin menus ni ayuda.
+if ($showFrame -and $invocation -and $invocation.Action -and -not (Test-RawSwitch 'NoNotify')) {
+    $notificationLabel = (@($invocation.CommandName, $invocation.ActionName) | Where-Object { $_ }) -join ' '
+    $notificationMessage = if ($exitCode -eq 0) {
+        "$notificationLabel termino OK en $(Format-Duration $clock.Elapsed)"
+    }
+    else {
+        $detail = [string]$errorInfo.message
+        if ($detail.Length -gt 120) { $detail = $detail.Substring(0, 117) + '...' }
+        "${notificationLabel} fallo: $detail"
+    }
+    Show-DevToolNotification -Title 'dev-tool' -Message $notificationMessage -Success:($exitCode -eq 0)
+}
 Restore-DevToolUi
 exit $exitCode

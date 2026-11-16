@@ -91,6 +91,7 @@ Register-DevToolGlobalParams @(
     New-DevToolParam DryRun -Type switch -Help 'Mostrar lo que haria sin modificar nada'
     New-DevToolParam Quiet -Type switch -Help 'No mostrar cada comando externo (igual van al log)'
     New-DevToolParam NoEmoji -Type switch -Help 'Salida en texto plano'
+    New-DevToolParam NoNotify -Type switch -Help 'No mostrar la notificacion de escritorio al terminar'
     New-DevToolParam Help -Type switch -Help 'Ayuda del comando o accion indicados'
     New-DevToolParam ConfigPath -Help 'settings.json alternativo'
     New-DevToolParam DomainsPath -Help 'domains.json alternativo'

@@ -54,10 +54,12 @@ Se pueden poner en cualquier posición.
 | `-DryRun` | No modifica nada; muestra lo que haría |
 | `-Quiet` | No muestra cada comando externo (igual quedan en el log) |
 | `-NoEmoji` | Salida ASCII |
+| `-NoNotify` | No muestra la notificación de escritorio al terminar |
 | `-Help` | Ayuda del comando/acción indicados (no valida requeridos) |
 | `-ConfigPath`, `-DomainsPath`, `-ProfilesConfigPath`, `-RedisConfigPath`, `-KafkaConfigPath`, `-H2ConfigPath`, `-JiraConfigPath`, `-ConfluenceConfigPath` | Otros archivos de configuración (por defecto `config\*.json`) |
 
-Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0`, `DEVTOOL_EMOJI=1|0`, `JIRA_SESSION_TOKEN` (cookie de
+Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0`, `DEVTOOL_EMOJI=1|0`, `DEVTOOL_NOTIFY=1|0` (notificaciones
+activadas por defecto; `0` las desactiva), `JIRA_SESSION_TOKEN` (cookie de
 Atlassian, la define la persona).
 
 ## 4. Resultado y exit codes
