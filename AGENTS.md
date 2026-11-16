@@ -12,9 +12,13 @@ Referencia para agentes, CI y scripts. Cómo funciona por dentro y cómo se conf
    `Kafka Consume` sin `-MaxMessages`). Fallan con exit 2 e indican la alternativa.
 5. **`Port Kill` necesita `-Force`.** Comprueba antes con `Port Who` qué proceso vas a matar.
 6. **No repitas credenciales en tus mensajes.** dev-tool oculta `-Key` y los JWT en su salida y en el log.
-7. **Si el error es de configuración** (cookie vencida, ruta inexistente, JSON inválido), repórtalo a la persona
-   con `error.hint`; no edites `config\jira.json` ni `config\confluence.json`.
-8. **Descubre comandos con `dev-tool Help -Json`**: el catálogo (comandos, acciones, parámetros, tipos, valores
+7. **Si el error es de configuración** (ruta inexistente, JSON inválido), repórtalo a la persona con `error.hint`;
+   no edites `config\jira.json` ni `config\confluence.json`.
+8. **Cookie de Atlassian desactualizada** (`error.code` = `COOKIE_EXPIRED` o `COOKIE_MISSING`): no reintentes. Pide
+   a la persona la cookie nueva y ejecútalo tú con `dev-tool Jira SetCookie -FromClipboard` (si la copió) o con
+   `-Cookie "<valor>"`. Antes de una tarea larga en Jira o Confluence, `dev-tool Jira Cookie -Json` dice sin red si
+   está vigente (`data.status`).
+9. **Descubre comandos con `dev-tool Help -Json`**: el catálogo (comandos, acciones, parámetros, tipos, valores
    permitidos, efecto) sale del mismo registro con el que dev-tool valida los argumentos.
 
 ## 2. Cómo invocarlo
@@ -82,8 +86,16 @@ Atlassian, la define la persona).
 - `steps[].status`: `ok`, `error` o `skipped` (no corrió porque falló uno anterior).
 - `data`: resultado de la acción. Con varios pasos (`All`, `Status`, `Profile Use`) es un objeto `{ "<paso>": data }`.
   `Doctor`, `Config Validate`, `Dev Test` y `Dev Lint` llenan `data` **también cuando fallan** (el detalle de qué falló).
-- `error` (si `ok` es `false`): `kind` (`usage`/`error`), `message`, `step`, `hint`, `failedCommand`, `failedExit` y
-  `failedOutput` (últimas líneas del comando externo o del log del servicio que falló).
+- `error` (si `ok` es `false`): `kind` (`usage`/`error`), `code`, `message`, `step`, `hint`, `failedCommand`,
+  `failedExit` y `failedOutput` (últimas líneas del comando externo o del log del servicio que falló).
+- `error.code` es estable, para reaccionar sin depender del texto del mensaje:
+
+| `error.code` | Significado | Qué hacer |
+|---|---|---|
+| `COOKIE_EXPIRED` | La cookie de Atlassian venció o Atlassian la rechazó (401 o login) | Pedir una nueva y `Jira SetCookie` |
+| `COOKIE_MISSING` | No hay cookie configurada | Ídem |
+| `COOKIE_INVALID` | `SetCookie` probó la cookie nueva y Atlassian la rechazó (no se guardó) | Pedir otra; verificar que sea `tenant.session.token` del sitio correcto |
+| `null` | Error sin código específico | Leer `message` y `hint` |
 
 ## 5. Servicios en segundo plano (Kafka, H2, Redis)
 
@@ -147,7 +159,9 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 
 | Invocación | Efecto | Qué hace / `data` |
 |---|---|---|
-| `Jira Me` | read | `{displayName, email, accountId}` |
+| `Jira Me` | read | `{displayName, email, accountId, cookieExpiresAt}` |
+| `Jira Cookie` | read | Sin red → `{status (ok\|expiring\|expired\|missing\|unknown), detail, expiresAt}` |
+| `Jira SetCookie (-FromClipboard \| -Cookie "<valor>") [-NoVerify]` | write | Verifica y guarda la cookie → `{storedIn, verified, user, expiresAt}`. Acepta el valor, `nombre=valor`, el header Cookie o una línea de curl. `Confluence SetCookie`/`Cookie` son equivalentes (misma cookie) |
 | `Jira Subtasks -Issue K1[,K2]` | read | `[{key, summary, status, subtasks[{key,type,status,priority,summary}]}]` |
 | `Jira Fields [-Filter texto]` | read | `[{id, name, type, items}]` |
 | `Jira CreateSubtask -Issue K (-Summary "x" \| -SummaryFile <archivo>) [-Description "a\nb"] [-Assignee me\|email\|accountId]` | write | `[{key, summary, url}]` |
@@ -240,7 +254,7 @@ dev-tool.cmd Util Hash -InputFile C:\repo\target\app.jar -Algorithm SHA256 -Json
 | `Parametro desconocido` / `Valor invalido` / `Falta -X` | Invocación incorrecta (exit 2) | Corregir; ver `dev-tool <Cmd> <Acción> -Help` o `Help -Json` |
 | `necesita a una persona` / `necesita una accion` | Acción interactiva o falta la acción | Usar la alternativa indicada |
 | `requiere -Force` | `Port Kill` sin `-Force` | Verificar con `Port Who` y repetir con `-Force` |
-| `cookie` / `redirige al login` | Cookie de Atlassian vencida | Pedir a la persona que renueve `JIRA_SESSION_TOKEN` |
+| `cookie de sesion esta vencida` (`error.code` `COOKIE_EXPIRED`) | Cookie de Atlassian desactualizada | Pedir la cookie nueva y `dev-tool Jira SetCookie -FromClipboard` |
 | `no responde` / `no esta corriendo` | Servicio apagado | Ejecutar `<Servicio> Start` y reintentar |
 | `termino al arrancar` / `no respondio` | El servicio falló al levantar | Leer `error.failedOutput` (final del log) y reportar |
 | `No se encontro ... en` / `NO EXISTE` / `JSON invalido` | Configuración | Reportar a la persona; `Doctor` y `Config Validate` ayudan |

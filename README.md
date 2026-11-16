@@ -125,9 +125,27 @@ TCP) o apagado (abre el archivo directamente).
 
 ### 4.6 Jira y Confluence
 
-Se autentican con la cookie de sesión del navegador: F12 → *Application* → *Cookies* → tu sitio →
-`tenant.session.token`. Guárdala con
-`[Environment]::SetEnvironmentVariable('JIRA_SESSION_TOKEN','<valor>','User')`. Jira: subtareas (`-SummaryFile`
+Se autentican con la cookie de sesión del navegador (`tenant.session.token`), compartida por Jira y Confluence.
+
+**Cookie desactualizada:**
+- **Detección:** la cookie trae su fecha de vencimiento, así que dev-tool avisa *"la cookie de sesión está
+  vencida"* sin llamar a Jira. También detecta cuando Atlassian la rechaza (401 o redirección al login).
+- **Ofrecimiento:** si estás tú del otro lado (o en el menú), pregunta *"¿Actualizarla ahora?"*. Para agentes, el
+  error lleva el código `COOKIE_EXPIRED`.
+- **Actualizarla:** en el navegador entra a Jira, F12 → *Application* → *Cookies* → tu sitio → copia el valor de
+  `tenant.session.token`, y luego:
+
+```powershell
+dev-tool Jira SetCookie -FromClipboard     # o sin parámetros: la pide oculta (no se ve al pegar)
+dev-tool Jira Cookie                       # estado sin red: vigente hasta / vencida desde
+```
+
+`SetCookie` verifica la cookie nueva contra Atlassian antes de guardarla y la escribe donde la lee la
+configuración: la variable de usuario `JIRA_SESSION_TOKEN` o, si el JSON tiene el valor directo, el archivo
+(también actualiza `confluence.json` si compartían la cookie). Nunca la muestra ni la escribe en el log.
+`Doctor` avisa cuando faltan menos de 24 h.
+
+Jira: subtareas (`-SummaryFile`
 crea varias), actualizar campos y comentar sobre el ticket, sus subtareas o ambos (`-Target`). Confluence: leer
 como Markdown, buscar y publicar `.md` (convertidos al formato de Confluence).
 

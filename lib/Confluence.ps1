@@ -4,8 +4,8 @@
 $script:ConfluenceSpaceIds = @{}
 
 function Get-ConfluenceConfig {
-    param([Parameter(Mandatory)][string]$Path)
-    $cfg = Get-JiraConfig $Path 'Confluence'
+    param([Parameter(Mandatory)][string]$Path, [switch]$AllowMissingCookie)
+    $cfg = Get-JiraConfig $Path 'Confluence' -AllowMissingCookie:$AllowMissingCookie
     $json = Read-JsonFile $Path
     $configDir = Split-Path (Resolve-Path $Path).Path -Parent
     # Acepta baseUrl con o sin /wiki
@@ -380,6 +380,7 @@ $confBody = {
 Register-DevToolCommand 'Confluence' 'Confluence Cloud: leer, buscar y publicar documentacion' -Group 'Atlassian' -Menu { Show-ConfluenceMenu $ctx } -Actions @(
     New-DevToolAction 'Me' 'Verifica la sesion (cookie)' `
         -Run { param($p, $ctx) Show-ConfluenceMyself (Get-ConfluenceConfig $ctx.ConfluenceConfigPath) }
+    (New-CookieActions 'Confluence')
     New-DevToolAction 'Spaces' 'Lista los espacios' `
         -Run { param($p, $ctx) Show-ConfluenceSpaces (Get-ConfluenceConfig $ctx.ConfluenceConfigPath) }
     New-DevToolAction 'Pages' 'Paginas de un espacio' -Params @(

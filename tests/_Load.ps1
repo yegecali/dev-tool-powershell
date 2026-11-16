@@ -10,6 +10,13 @@ foreach ($module in 'Common', 'Registry', 'JavaEnv', 'Versions', 'Services', 'Ma
     . (Join-Path $script:Root "lib\$module.ps1")
 }
 Initialize-DevToolUi -NoEmoji
+# Despues de cargar los modulos: Common.ps1 inicializa estas variables al cargarse
+$script:DryRun = $false
+$script:NonInteractive = $true
+$script:Quiet = $true
+
+# Ningun test debe esperar al teclado: si algo llama a Read-Host falla enseguida (evita colgar la CI)
+function Read-Host { throw 'Read-Host llamado durante un test: el codigo deberia respetar el modo no interactivo.' }
 
 # Sin ruido en el reporte de Pester (DEVTOOL_TEST_VERBOSE=1 muestra la salida de las funciones)
 if ($env:DEVTOOL_TEST_VERBOSE -ne '1') {

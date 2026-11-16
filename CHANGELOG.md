@@ -8,6 +8,24 @@ y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sec
 
 ## [Unreleased]
 
+### Agregado
+
+- **Cookie de Atlassian desactualizada**: dev-tool lee el vencimiento de `tenant.session.token` (es un JWT) y avisa
+  *"la cookie de sesión está vencida"* sin llamar a Jira; también detecta el rechazo de Atlassian (401 o
+  redirección al login). Con una persona del otro lado (CLI o menú) ofrece actualizarla en el momento.
+- `Jira SetCookie` / `Confluence SetCookie`: actualiza la cookie desde el portapapeles (`-FromClipboard`), con
+  `-Cookie` o pidiéndola oculta. La verifica contra Atlassian antes de guardarla y la escribe en la variable de
+  usuario o en el archivo de config (también en `confluence.json` si compartían la cookie). Nunca se muestra.
+- `Jira Cookie` / `Confluence Cookie`: estado de la cookie sin red (vigente hasta / vencida desde).
+- `error.code` en el resultado JSON (`COOKIE_EXPIRED`, `COOKIE_MISSING`, `COOKIE_INVALID`) para agentes.
+- `Doctor` muestra la vigencia de la cookie y avisa cuando faltan menos de 24 h.
+- Opción "Actualizar cookie de sesión" en los menús de Jira y Confluence.
+
+### Corregido
+
+- Los tests fijaban el modo no interactivo antes de cargar los módulos y se perdía; ahora cualquier `Read-Host`
+  durante un test falla de inmediato en vez de colgar la CI.
+
 ## [1.0.0] - 2026-11-16
 
 Primera versión publicada.

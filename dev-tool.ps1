@@ -234,10 +234,18 @@ if ($exitCode -eq 0 -and $invocation) {
         $msg = $_.Exception.Message
         $isUsage = $_.Exception -is [System.ArgumentException] -or $msg -match '^Falta |no valida: '
         $exitCode = if ($isUsage) { 2 } else { 1 }
+        $errorCode = [string]$_.Exception.Data['DevToolCode']
         Write-ErrorReport $_ $currentStep
         $failure = $script:LastFailure
+
+        # Cookie de Atlassian vencida o faltante: con una persona del otro lado se ofrece actualizarla ahora
+        if ($errorCode -in 'COOKIE_EXPIRED', 'COOKIE_MISSING' -and -not $script:NonInteractive -and $invocation.CommandName -ne 'Help') {
+            Invoke-CookieRecovery $ctx $(if ($invocation.CommandName -eq 'Confluence') { 'Confluence' } else { 'Jira' })
+        }
+
         $errorInfo = [ordered]@{
             kind          = $(if ($isUsage) { 'usage' } else { 'error' })
+            code          = $(if ($errorCode) { $errorCode } else { $null })
             message       = $msg
             step          = $currentStep
             hint          = Get-ErrorHint ("$msg " + $(if ($failure) { $failure.Output -join ' ' } else { '' }))

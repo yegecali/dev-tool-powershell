@@ -25,6 +25,24 @@ function Read-MenuYesNo([string]$Prompt) {
     (Read-Host "$Prompt (s/N)") -match '^(s|si|y|yes)$'
 }
 
+# La cookie de Atlassian vencio: ofrece pegar una nueva en el momento (solo con una persona del otro lado).
+function Invoke-CookieRecovery($Ctx, [string]$Product = 'Jira') {
+    if ($script:NonInteractive) { return }
+    Write-Host ''
+    if (-not (Read-MenuYesNo "La cookie de $Product esta desactualizada. Actualizarla ahora?")) {
+        Write-Log "Cuando quieras: dev-tool $Product SetCookie -FromClipboard"
+        return
+    }
+    $useClipboard = Read-MenuYesNo 'La copiaste al portapapeles? (No = pegarla aqui, sin mostrarla)'
+    $main = if ($Product -eq 'Confluence') { $Ctx.ConfluenceConfigPath } else { $Ctx.JiraConfigPath }
+    $other = if ($Product -eq 'Confluence') { $Ctx.JiraConfigPath } else { $Ctx.ConfluenceConfigPath }
+    try {
+        [void](Update-AtlassianCookie -ConfigPath $main -Product $Product -FromClipboard:$useClipboard -RelatedConfigPaths @($other))
+        Write-Log 'Listo: vuelve a ejecutar la accion.' -Level Ok
+    }
+    catch { Write-ErrorReport $_ 'Actualizar cookie' }
+}
+
 # Ejecuta una accion sin que un error saque al usuario del menu.
 function Invoke-MenuAction {
     # El parametro no se llama $Action: taparia el $action que usan los bloques del menu
@@ -36,7 +54,14 @@ function Invoke-MenuAction {
         $null = & $Body
         Write-Host "$(Get-Icon 'Ok') Listo ($(Format-Duration $sw.Elapsed))" -ForegroundColor Green
     }
-    catch { Write-ErrorReport $_ }
+    catch {
+        Write-ErrorReport $_
+        # Cookie vencida dentro del menu de Jira/Confluence: ofrecer actualizarla sin salir
+        if ([string]$_.Exception.Data['DevToolCode'] -in 'COOKIE_EXPIRED', 'COOKIE_MISSING') {
+            $menuCtx = Get-Variable -Name Ctx -ValueOnly -ErrorAction SilentlyContinue
+            if ($menuCtx) { Invoke-CookieRecovery $menuCtx $(if ($_.Exception.Message -like 'Confluence:*') { 'Confluence' } else { 'Jira' }) }
+        }
+    }
     [void](Read-Host "`nEnter para continuar")
 }
 
@@ -216,13 +241,13 @@ function Show-H2Menu {
 function Show-ConfluenceMenu {
     param($Ctx)
     while ($true) {
-        $cfg = Get-ConfluenceConfig $Ctx.ConfluenceConfigPath
+        $cfg = Get-ConfluenceConfig $Ctx.ConfluenceConfigPath -AllowMissingCookie
         $space = if ($cfg.DefaultSpace) { $cfg.DefaultSpace } else { '-' }
         $choice = Read-MenuChoice "Confluence  ($($cfg.BaseUrl)/wiki, espacio $space)" @(
             'Verificar sesion', 'Listar espacios', 'Listar paginas de un espacio', 'Buscar paginas',
             'Leer una pagina', 'Exportar una pagina a .md', 'Ver paginas hijas',
             'Publicar los documentos de confluence.json', 'Publicar un archivo (.md/.html)',
-            'Agregar contenido al final de una pagina', 'Comentar una pagina')
+            'Agregar contenido al final de una pagina', 'Comentar una pagina', 'Actualizar cookie de sesion')
         if ($choice -eq 0) { return }
         Invoke-MenuAction {
             switch ($choice) {
@@ -250,6 +275,10 @@ function Show-ConfluenceMenu {
                     Update-ConfluencePage $cfg $page (ConvertTo-ConfluenceStorage $text) -Append
                 }
                 11 { Add-ConfluenceComment $cfg (Read-MenuValue 'Id de la pagina') -Content (Read-MenuMultiline 'Comentario') }
+                12 {
+                    $clip = Read-MenuYesNo 'La copiaste al portapapeles? (No = pegarla aqui, sin mostrarla)'
+                    Update-AtlassianCookie -ConfigPath $Ctx.ConfluenceConfigPath -Product 'Confluence' -FromClipboard:$clip -RelatedConfigPaths @($Ctx.JiraConfigPath)
+                }
             }
         }
     }
@@ -330,10 +359,10 @@ function Read-JiraTarget {
 function Show-JiraMenu {
     param($Ctx)
     while ($true) {
-        $cfg = Get-JiraConfig $Ctx.JiraConfigPath
+        $cfg = Get-JiraConfig $Ctx.JiraConfigPath -AllowMissingCookie
         $choice = Read-MenuChoice "Jira  ($($cfg.BaseUrl))" @(
             'Verificar sesion', 'Consultar subtareas de un ticket', 'Crear subtareas',
-            'Actualizar un campo', 'Agregar comentario', 'Buscar campos (id/nombre)')
+            'Actualizar un campo', 'Agregar comentario', 'Buscar campos (id/nombre)', 'Actualizar cookie de sesion')
         if ($choice -eq 0) { return }
 
         Invoke-MenuAction {
@@ -367,6 +396,10 @@ function Show-JiraMenu {
                     Add-JiraComment $cfg $keys $comment -Target $target
                 }
                 6 { Show-JiraFields $cfg (Read-MenuValue 'Filtro (vacio = todos)') }
+                7 {
+                    $clip = Read-MenuYesNo 'La copiaste al portapapeles? (No = pegarla aqui, sin mostrarla)'
+                    Update-AtlassianCookie -ConfigPath $Ctx.JiraConfigPath -Product 'Jira' -FromClipboard:$clip -RelatedConfigPaths @($Ctx.ConfluenceConfigPath)
+                }
             }
         }
     }

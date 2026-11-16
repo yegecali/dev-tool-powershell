@@ -137,18 +137,25 @@ function Invoke-Doctor {
     # --- Atlassian ---
     foreach ($product in @(@{ Name = 'Jira'; Path = $Ctx.JiraConfigPath }, @{ Name = 'Confluence'; Path = $Ctx.ConfluenceConfigPath })) {
         if (-not (Test-Path $product.Path)) { continue }
-        try {
-            $cfg = Get-JiraConfig $product.Path $product.Name
-            if ($Online) {
-                try {
-                    $me = if ($product.Name -eq 'Jira') { Invoke-JiraApi $cfg -Path '/rest/api/3/myself' } else { Invoke-JiraApi $cfg -Path '/wiki/rest/api/user/current' }
-                    & $add (New-DoctorCheck 'Atlassian' "$($product.Name) sesion" 'ok' "Conectado como $($me.displayName)")
-                }
-                catch { & $add (New-DoctorCheck 'Atlassian' "$($product.Name) sesion" 'error' $_.Exception.Message 'Renovar la cookie (JIRA_SESSION_TOKEN)') }
+        $fix = "dev-tool $($product.Name) SetCookie -FromClipboard"
+        # Vigencia sin red: la cookie es un JWT con fecha de vencimiento
+        $cs = Get-AtlassianCookieStatus $product.Path $product.Name
+        & $add $(switch ($cs.status) {
+                'ok' { New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'ok' $cs.detail }
+                'unknown' { New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'ok' "$($cs.detail) (usa -Online para verificar la sesion)" }
+                'expiring' { New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'warn' $cs.detail $fix }
+                'expired' { New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'error' "Desactualizada: $($cs.detail)" $fix }
+                'missing' { New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'warn' $cs.detail $fix }
+                default { New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'warn' $cs.detail }
+            })
+        if ($Online -and $cs.status -in 'ok', 'unknown', 'expiring') {
+            try {
+                $cfg = Get-JiraConfig $product.Path $product.Name
+                $me = if ($product.Name -eq 'Jira') { Invoke-JiraApi $cfg -Path '/rest/api/3/myself' } else { Invoke-JiraApi $cfg -Path '/wiki/rest/api/user/current' }
+                & $add (New-DoctorCheck 'Atlassian' "$($product.Name) sesion" 'ok' "Conectado como $($me.displayName)")
             }
-            else { & $add (New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'ok' 'Definida (usa -Online para verificar la sesion)') }
+            catch { & $add (New-DoctorCheck 'Atlassian' "$($product.Name) sesion" 'error' $_.Exception.Message $fix) }
         }
-        catch { & $add (New-DoctorCheck 'Atlassian' "$($product.Name) cookie" 'warn' $_.Exception.Message 'Definir JIRA_SESSION_TOKEN con la cookie tenant.session.token') }
     }
 
     # --- Certificados (red) ---

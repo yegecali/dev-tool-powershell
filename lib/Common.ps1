@@ -71,6 +71,14 @@ function ConvertTo-PortList([string[]]$Values) {
         })
 }
 
+# Error de ejecucion con un codigo estable (p.ej. COOKIE_EXPIRED) que llega al JSON como error.code,
+# para que un agente reaccione sin depender del texto del mensaje.
+function New-DevToolError([string]$Message, [string]$Code) {
+    $e = New-Object System.Exception $Message
+    $e.Data['DevToolCode'] = $Code
+    $e
+}
+
 # Error de uso: falta un parametro o la accion necesita a una persona. Se reporta con exit code 2.
 function New-UsageError([string]$Message) {
     New-Object System.ArgumentException $Message
@@ -260,7 +268,7 @@ function Write-StepSummary {
 
 # Sugerencias para errores conocidos (se busca en el mensaje y en la salida del comando que fallo).
 $script:ErrorHints = @(
-    @{ Pattern = 'cookie|redirige al login|HTML en vez de JSON|No autenticado'; Hint = 'Copia una cookie nueva de tenant.session.token desde el navegador (F12 > Application > Cookies) y actualiza JIRA_SESSION_TOKEN.' }
+    @{ Pattern = 'cookie|redirige al login|pagina de login|No autenticado'; Hint = 'La cookie de Atlassian vencio: copia tenant.session.token del navegador (F12 > Application > Cookies) y ejecuta: dev-tool Jira SetCookie -FromClipboard' }
     @{ Pattern = 'administrador|Access.*denied|Acceso denegado|permiso de escritura|UnauthorizedAccess'; Hint = 'Evita el administrador: deja "scope": "User" y "certificates.userTruststore": "auto" en settings.json. Si de verdad hace falta, abre la terminal como administrador.' }
     @{ Pattern = 'puerto .* en uso|already in use|Address already|BindException'; Hint = 'Otro proceso usa el puerto. Revisa cual con: Get-NetTCPConnection -LocalPort <puerto> | Select OwningProcess' }
     @{ Pattern = 'jar de H2'; Hint = 'Descargalo con: dev-tool H2 Download' }
