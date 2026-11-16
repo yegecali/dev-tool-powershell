@@ -1,0 +1,8 @@
+{
+  "$schema": "./schemas/domains.schema.json",
+  "domains": [
+    { "host": "repo.maven.apache.org" },
+    { "host": "nexus.miempresa.com", "port": 8443, "alias": "nexus-miempresa", "enabled": false },
+    "github.com"
+  ]
+}

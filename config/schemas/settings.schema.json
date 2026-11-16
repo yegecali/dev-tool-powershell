@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool settings.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "scope": { "type": "string", "enum": ["User", "Machine"], "description": "User = variables del usuario (sin admin). Machine requiere administrador." },
+    "java": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Versiones de Java.",
+      "properties": {
+        "default": { "type": "string", "description": "name de la version por defecto." },
+        "addToPath": { "type": "boolean", "description": "Agregar %JAVA_HOME%\\bin al PATH." },
+        "home": { "type": "string", "description": "Formato antiguo (una sola version). Usa versions." },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["home"],
+            "properties": {
+              "name": { "type": "string", "description": "Nombre corto para elegirla (-JavaVersion 17). Opcional." },
+              "home": { "type": "string", "minLength": 1, "description": "Carpeta del JDK. Acepta %VARIABLES%." },
+              "default": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "maven": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Versiones de Maven.",
+      "properties": {
+        "default": { "type": "string" },
+        "addToPath": { "type": "boolean", "description": "Agregar %M2_HOME%\\bin al PATH." },
+        "setMavenHome": { "type": "boolean", "description": "Definir tambien MAVEN_HOME." },
+        "home": { "type": "string" },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["home"],
+            "properties": {
+              "name": { "type": "string" },
+              "home": { "type": "string", "minLength": 1 },
+              "default": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "mavenSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Perfiles de settings.xml por empresa.",
+      "properties": {
+        "target": { "type": "string", "description": "settings.xml que usa Maven." },
+        "backupDir": { "type": "string" },
+        "profilesDir": { "type": "string", "description": "Carpeta de perfiles (relativa a settings.json)." },
+        "maxBackups": { "type": "integer", "minimum": 0 },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file"],
+            "properties": { "name": { "type": "string" }, "file": { "type": "string" }, "description": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "discoveryPaths": { "type": "array", "items": { "type": "string" }, "description": "Carpetas extra donde 'Versions' busca instalaciones." },
+    "certificates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "domainsFile": { "type": "string" },
+        "keystore": { "type": "string", "description": "Keystore fijo. Vacio = cacerts del JDK elegido." },
+        "storePassword": { "type": "string" },
+        "importChain": { "type": "boolean" },
+        "backup": { "type": "boolean" },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "userTruststore": { "type": "string", "enum": ["auto", "always", "never"], "description": "auto = usar una copia en %LOCALAPPDATA% si el cacerts no es escribible." },
+        "truststoreEnvVar": { "type": "string", "enum": ["JAVA_TOOL_OPTIONS", "MAVEN_OPTS", "_JAVA_OPTIONS"] }
+      }
+    }
+  }
+}

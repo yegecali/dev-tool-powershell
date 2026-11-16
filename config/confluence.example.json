@@ -1,0 +1,14 @@
+{
+  "$schema": "./schemas/atlassian.schema.json",
+  "baseUrl": "https://miempresa.atlassian.net",
+  "email": "tu.correo@empresa.com",
+  "cookieName": "tenant.session.token",
+  "cookie": "%JIRA_SESSION_TOKEN%",
+  "defaultSpace": "DEV",
+  "defaultParentId": "",
+  "outputDir": "..\\docs\\confluence",
+  "timeoutSeconds": 30,
+  "documents": [
+    { "file": "..\\README.md", "title": "dev-tool", "space": "", "parentId": "" }
+  ]
+}

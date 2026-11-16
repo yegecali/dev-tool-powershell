@@ -1,0 +1,249 @@
+# AGENTS.md: cómo invocar dev-tool sin interacción
+
+Referencia para agentes, CI y scripts. Cómo funciona por dentro y cómo se configura: [README.md](README.md).
+
+## 1. Reglas
+
+1. **Invoca siempre `Comando Acción` completos.** Sin ellos, en modo no interactivo termina con exit 2 y la lista de
+   acciones válidas.
+2. **Usa `-Json`** (o `-ResultFile <ruta>`). Decide por `exitCode`/`ok` y lee los resultados en `data`, no en el texto.
+3. **Antes de cambiar estado, prueba con `-DryRun`** (acciones con efecto `write`).
+4. **No uses acciones `interactive`** (`Redis Cli`, `H2 Shell`; `Kafka Produce` sin `-Message`/`-MessageFile`;
+   `Kafka Consume` sin `-MaxMessages`). Fallan con exit 2 e indican la alternativa.
+5. **`Port Kill` necesita `-Force`.** Comprueba antes con `Port Who` qué proceso vas a matar.
+6. **No repitas credenciales en tus mensajes.** dev-tool oculta `-Key` y los JWT en su salida y en el log.
+7. **Si el error es de configuración** (cookie vencida, ruta inexistente, JSON inválido), repórtalo a la persona
+   con `error.hint`; no edites `config\jira.json` ni `config\confluence.json`.
+8. **Descubre comandos con `dev-tool Help -Json`**: el catálogo (comandos, acciones, parámetros, tipos, valores
+   permitidos, efecto) sale del mismo registro con el que dev-tool valida los argumentos.
+
+## 2. Cómo invocarlo
+
+Ruta: `C:\Projects\scripts-ps1`.
+
+| Desde | Comando |
+|---|---|
+| cmd, bash, CI, otro proceso (recomendado) | `C:\Projects\scripts-ps1\dev-tool.cmd <Comando> <Acción> [parámetros]` |
+| PowerShell, con dev-tool en el PATH | `dev-tool <Comando> <Acción> [parámetros]` |
+| PowerShell, sin PATH | `& 'C:\Projects\scripts-ps1\dev-tool.ps1' <Comando> <Acción> [parámetros]` |
+| PowerShell explícito | `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Projects\scripts-ps1\dev-tool.ps1 ...` |
+
+- Parámetros: `-Nombre valor` o `-Nombre:valor`. Los switches no llevan valor (`-Force`), o `-Force:false`.
+- Por `.cmd` o `-File`, los valores con espacios van entre **comillas dobles** y las comillas internas como `\"`:
+  `-Message "{\"id\":1}"`.
+- Listas: **separadas por coma, sin espacios** (`-Port 8080,9092`, `-Issue PROJ-1,PROJ-2`). Funcionan igual por `.cmd`
+  y desde PowerShell.
+- Texto libre que puede tener comas (`-Message`, `-Summary`): un valor por invocación, o un archivo con
+  **un valor por línea**: `-MessageFile <archivo>`, `-SummaryFile <archivo>`.
+- Un parámetro desconocido, un tipo inválido o un valor fuera de la lista permitida es un **error de uso (exit 2)
+  con JSON**. Se valida dentro del script, no en PowerShell.
+
+## 3. Opciones globales
+
+Se pueden poner en cualquier posición.
+
+| Opción | Efecto |
+|---|---|
+| `-Json` | Implica `-NonInteractive` y `-NoEmoji`; imprime el resultado como **última línea** de stdout |
+| `-ResultFile <ruta>` | Guarda el mismo JSON en un archivo (UTF-8). Lo más robusto: no depende de parsear stdout |
+| `-NonInteractive` | Nunca pregunta. Automático si stdin está redirigido o `DEVTOOL_NONINTERACTIVE=1` |
+| `-DryRun` | No modifica nada; muestra lo que haría |
+| `-Quiet` | No muestra cada comando externo (igual quedan en el log) |
+| `-NoEmoji` | Salida ASCII |
+| `-Help` | Ayuda del comando/acción indicados (no valida requeridos) |
+| `-ConfigPath`, `-DomainsPath`, `-ProfilesConfigPath`, `-RedisConfigPath`, `-KafkaConfigPath`, `-H2ConfigPath`, `-JiraConfigPath`, `-ConfluenceConfigPath` | Otros archivos de configuración (por defecto `config\*.json`) |
+
+Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0`, `DEVTOOL_EMOJI=1|0`, `JIRA_SESSION_TOKEN` (cookie de
+Atlassian, la define la persona).
+
+## 4. Resultado y exit codes
+
+| Exit | Significado | Qué hacer |
+|---|---|---|
+| `0` | OK | Continuar; los resultados están en `data` |
+| `1` | Falló la ejecución (servicio caído, red, cookie vencida, permisos…) | Leer `error.message`, `error.hint` y `error.failedOutput` |
+| `2` | Error de uso: falta un parámetro, acción o valor inválido, archivo de entrada inexistente o acción que requiere una persona | Corregir la invocación; no reintentar igual |
+
+```json
+{
+  "ok": true,
+  "exitCode": 0,
+  "command": "dev-tool Port Who -Port 8080 -Json",
+  "nonInteractive": true,
+  "dryRun": false,
+  "durationMs": 812,
+  "steps": [ { "name": "Port Who", "status": "ok", "durationMs": 420 } ],
+  "data": [ { "port": 8080, "free": false, "processes": [ { "pid": 1234, "name": "java", "app": "Spring Boot", "...": "..." } ] } ],
+  "error": null,
+  "log": "C:\\Users\\<usuario>\\AppData\\Local\\dev-tool\\logs\\2026-11-16.log"
+}
+```
+
+- `steps[].status`: `ok`, `error` o `skipped` (no corrió porque falló uno anterior).
+- `data`: resultado de la acción. Con varios pasos (`All`, `Status`, `Profile Use`) es un objeto `{ "<paso>": data }`.
+  `Doctor`, `Config Validate`, `Dev Test` y `Dev Lint` llenan `data` **también cuando fallan** (el detalle de qué falló).
+- `error` (si `ok` es `false`): `kind` (`usage`/`error`), `message`, `step`, `hint`, `failedCommand`, `failedExit` y
+  `failedOutput` (últimas líneas del comando externo o del log del servicio que falló).
+
+## 5. Servicios en segundo plano (Kafka, H2, Redis)
+
+En modo no interactivo (`"window": "auto"`, el default) los servicios se levantan **sin ventana**:
+
+- La salida va a `%LOCALAPPDATA%\dev-tool\services\<servicio>.log` y el PID a `<servicio>.json`.
+- `Start` espera a que el puerto responda. Si el proceso termina antes o no responde a tiempo, el error trae el final
+  del log en `error.failedOutput`.
+- `Stop` mata exactamente el árbol de procesos registrado; `Status` informa el PID, el modo y la ruta del log.
+- `Kafka Logs`, `H2 Logs` y `Redis Logs` (`-Lines n`) devuelven las últimas líneas en `data`.
+- Si tu entorno de ejecución mata los procesos hijos al terminar, los servicios mueren con él: levántalos desde un
+  proceso que siga vivo.
+
+## 6. Catálogo de comandos
+
+Efecto: **read** (no cambia nada) · **write** (cambia estado; probar con `-DryRun`) · **window** (levanta un
+proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
+
+### Java y Maven
+
+| Invocación | Efecto | Qué hace / `data` |
+|---|---|---|
+| `Versions` | read | Versiones configuradas e instaladas no configuradas → `{java:{configured,discovered}, maven:{...}}` |
+| `Env [-JavaVersion <v>] [-MavenVersion <v>] [-UseDefault]` | write | `JAVA_HOME`, `M2_HOME`, `MAVEN_HOME`, PATH. Sin versión en modo no interactivo usa la `default` |
+| `Certs [-JavaVersion <v>\|all] [-Force]` | write | Importa al cacerts los certificados de `domains.json` → por JDK: `certificates[{target,alias,status}]` |
+| `All [-JavaVersion <v>] [-MavenVersion <v>] [-Force]` | write | Pasos: elegir versiones → Env → Certs |
+| `Status` | read | Variables, herramientas en el PATH y certificados |
+| `M2Settings List` | read | settings.xml actual, perfil activo, perfiles |
+| `M2Settings Use -Profile <nombre>` | write | Backup + reemplazo (alias `-Name`). Idempotente |
+| `M2Settings Backup` / `Backups` | write / read | Backup manual / lista (1 = más reciente) |
+| `M2Settings Restore [-Backup last\|<n>\|<nombre>\|<ruta>]` | write | Restaura (respalda el actual antes) |
+| `M2Settings Save -Profile <nombre> [-Force]` | write | Guarda el settings.xml actual como perfil |
+| `Profile List` / `Profile Current` | read | Perfiles de `profiles.json` / perfil activo |
+| `Profile Use -Name <perfil> [-InstallCerts]` | write | Pasos: Perfil → Java y Maven → settings.xml → proxy y variables → certificados → registrar |
+
+`<v>` acepta el `name` de settings.json, una versión (`17`, `17.0.9`; `8` encuentra `1.8.0_x`) o la ruta.
+
+### Servicios
+
+| Invocación | Efecto | Qué hace / `data` |
+|---|---|---|
+| `Redis Start` / `Stop` / `Status` / `Logs [-Lines n]` | window / write / read / read | Estado: `{running, ping, service{pid,mode,log}}` |
+| `Redis Cli` | interactive | No usar: usar `Status` |
+| `Kafka Start` / `Stop` / `Status` / `Logs [-Lines n]` | window / write / read / read | `Start` formatea el storage KRaft la primera vez |
+| `Kafka ListTopics` | read | `data` = nombres de tópicos |
+| `Kafka DescribeTopic -Topic <t>` | read | `data` = líneas de la descripción |
+| `Kafka CreateTopic -Topic <t> [-Partitions n] [-ReplicationFactor n]` | write | Idempotente |
+| `Kafka CreateTopics` | write | Crea los `topics` de kafka.json |
+| `Kafka DeleteTopic -Topic <t>` | write | **Borra el tópico sin confirmación** |
+| `Kafka Produce -Topic <t> (-Message "x" \| -MessageFile <archivo>) [-WithKey]` | write | `-WithKey`: cada mensaje es `clave:valor` → `{topic, sent}` |
+| `Kafka Consume -Topic <t> -MaxMessages n [-FromBeginning] [-Group g]` | read | Timeout 10 s → `data` = `[{timestamp, partition, key, value}]` |
+| `H2 Download` | write | Baja el jar de Maven Central a `~\.m2` |
+| `H2 Start` / `Stop` / `Status` / `Logs [-Lines n]` | window / write / read / read | `Status`: bases, URL JDBC, tamaño |
+| `H2 Tables` / `Describe -Table T` / `Select -Table T [-Limit n]` | read | `data` = filas (objetos columna → valor) |
+| `H2 Query -Sql "..."` | write | Una sentencia → filas o `{updateCount}`. Con `-DryRun` no ejecuta lo que no sea SELECT |
+| `H2 RunScript -ScriptFile <archivo.sql>` / `Init` / `Export [-ScriptFile <salida>]` | write / write / read | Todas aceptan `-Database <db>` (default de h2.json) |
+| `H2 Console` | window | Abre el navegador |
+| `H2 Shell` | interactive | No usar: usar `Query`/`RunScript` |
+
+### Atlassian (requiere `JIRA_SESSION_TOKEN`)
+
+| Invocación | Efecto | Qué hace / `data` |
+|---|---|---|
+| `Jira Me` | read | `{displayName, email, accountId}` |
+| `Jira Subtasks -Issue K1[,K2]` | read | `[{key, summary, status, subtasks[{key,type,status,priority,summary}]}]` |
+| `Jira Fields [-Filter texto]` | read | `[{id, name, type, items}]` |
+| `Jira CreateSubtask -Issue K (-Summary "x" \| -SummaryFile <archivo>) [-Description "a\nb"] [-Assignee me\|email\|accountId]` | write | `[{key, summary, url}]` |
+| `Jira UpdateField -Issue K[,K2] -Field <id o nombre> (-Value v \| -ValueJson '<json>') [-Target Issue\|Subtasks\|All]` | write | `-ValueJson null` vacía el campo. El estado no se cambia aquí (transiciones) |
+| `Jira Comment -Issue K[,K2] -Comment "texto" [-Target Issue\|Subtasks\|All]` | write | `[{issue, commentId, url}]` |
+| `Confluence Me` / `Spaces` / `Pages [-Space S]` / `Children -PageId id` | read | Listas `[{id, title, ...}]` |
+| `Confluence Search -Search "texto o CQL" [-Space S]` | read | CQL si contiene `=` o `~` |
+| `Confluence Read (-PageId id \| -Title "T" [-Space S]) [-OutFile ruta\|auto] [-Raw]` | read | `{id, title, version, url, content}` (Markdown) |
+| `Confluence Create -Title "T" [-Space S] [-ParentId id] (-InputFile f \| -Content "md")` | write | `{operation, id, title, version, url}` |
+| `Confluence Update (-PageId \| -Title) (-InputFile \| -Content) [-Append]` | write | Reemplaza (o agrega al final) |
+| `Confluence Publish [-InputFile f] [-Title "T"] [-Space S] [-ParentId id] [-Append]` | write | Crea o reemplaza por título; sin `-InputFile`/`-Content` publica los `documents` de confluence.json |
+| `Confluence Comment (-PageId \| -Title) -Content "texto"` | write | `{pageId, commentId}` |
+
+### Utilidades
+
+Todas aceptan `-Text "x"` (o pipeline) o `-InputFile <archivo>`, `-OutFile <archivo>` y `-Copy`. `data` = resultado.
+
+| Invocación | Efecto | `data` |
+|---|---|---|
+| `Util UrlEncode -Text "a b" [-Form]` | read | `a%20b` (RFC 3986) o `a+b` |
+| `Util UrlDecode -Text "a%20b"` | read | `a b` |
+| `Util B64Encode -Text "x" [-UrlSafe] [-Encoding UTF8\|ASCII\|Unicode\|Latin1]` | read | Base64 |
+| `Util B64Decode -Text "<b64>" [-OutFile f]` | read | Texto (con `-OutFile` guarda los bytes) |
+| `Util Hash -Text "x" [-Algorithm MD5\|SHA1\|SHA256\|SHA384\|SHA512\|All] [-Format Hex\|HEX\|Base64] [-Key secreto]` | read | Hash (o HMAC con `-Key`); `All` = una línea por algoritmo |
+| `Util Jwt -Text "<token o Bearer token>" [-Key secreto]` | read | `{algorithm, status (valid\|expired\|not-yet-valid\|no-exp), signature, expiresInSeconds, times, header, payload}`. Firma inválida con `-Key` → exit 1. Vencido no es error |
+| `Port Who -Port 8080[,9092]` | read | `[{port, free, processes[{pid, name, app, path, startTime, command, protected}]}]` |
+| `Port List [-Filter java]` | read | `[{port, pid, name, app, address}]` |
+| `Port Kill -Port 8080 -Force` | write | `[{port, pid, name, app}]`. Procesos del sistema: exit 1 |
+
+### Diagnóstico y dev-tool
+
+| Invocación | Efecto | `data` |
+|---|---|---|
+| `Doctor [-Online]` | read | `{summary{ok,warn,error,info}, checks[{area,name,status,detail,fix}]}`. Exit 1 solo si hay `error` |
+| `Config Validate [-Name settings\|domains\|profiles\|redis\|kafka\|h2\|jira\|confluence]` | read | `[{name, file, status (ok\|warning\|error\|missing), issues[{path,level,message}]}]` |
+| `Config Paths` | read | Rutas de configuración en uso |
+| `Help [Comando [Acción]]` | read | Con `-Json`: catálogo completo |
+| `Logs [-Lines n]` | read | Últimas líneas del log de hoy |
+| `Install` / `Uninstall` | write | PATH del usuario |
+| `Dev Test [-Filter texto] [-OutFile junit.xml] [-Detailed]` | read | `{total, passed, failed, failures[]}` (Pester 5+) |
+| `Dev Lint [-Path ruta]` | read | `{files, errors, warnings, issues[]}` (PSScriptAnalyzer) |
+
+## 7. Flujos típicos
+
+```bat
+:: Diagnóstico inicial
+dev-tool.cmd Doctor -Json
+dev-tool.cmd Config Validate -Json
+
+:: Cambiar a la configuración de otra empresa (probar primero)
+dev-tool.cmd Profile Use -Name empresa-b -DryRun -Json
+dev-tool.cmd Profile Use -Name empresa-b -Json
+
+:: Preparar el entorno con versiones explícitas
+dev-tool.cmd All -JavaVersion 21 -MavenVersion 3.9.9 -ResultFile "%TEMP%\dt.json"
+
+:: Liberar el puerto de una app
+dev-tool.cmd Port Who -Port 8080 -Json
+dev-tool.cmd Port Kill -Port 8080 -Force -Json
+
+:: Kafka sin ventanas
+dev-tool.cmd Kafka Start -Json
+dev-tool.cmd Kafka CreateTopic -Topic pedidos -Partitions 3 -Json
+dev-tool.cmd Kafka Produce -Topic pedidos -MessageFile C:\datos\mensajes.txt -Json
+dev-tool.cmd Kafka Consume -Topic pedidos -FromBeginning -MaxMessages 10 -Json
+dev-tool.cmd Kafka Logs -Lines 50 -Json
+
+:: H2
+dev-tool.cmd H2 Start -Json
+dev-tool.cmd H2 Init -Database demo -Json
+dev-tool.cmd H2 Query -Database demo -Sql "SELECT * FROM cliente" -Json
+
+:: Jira: varias subtareas desde archivo y comentario en ticket + subtareas
+dev-tool.cmd Jira CreateSubtask -Issue PROJ-123 -SummaryFile C:\datos\subtareas.txt -Assignee me -Json
+dev-tool.cmd Jira Comment -Issue PROJ-123 -Comment "Desplegado en QA" -Target All -Json
+
+:: Confluence
+dev-tool.cmd Confluence Read -PageId 123456 -Json
+dev-tool.cmd Confluence Publish -InputFile C:\repo\docs\arquitectura.md -Title "Arquitectura" -Space DEV -Json
+
+:: Utilidades
+dev-tool.cmd Util Jwt -Text "%TOKEN%" -Json
+dev-tool.cmd Util Hash -InputFile C:\repo\target\app.jar -Algorithm SHA256 -Json
+```
+
+## 8. Errores frecuentes
+
+| `error.message` contiene | Causa | Acción |
+|---|---|---|
+| `Parametro desconocido` / `Valor invalido` / `Falta -X` | Invocación incorrecta (exit 2) | Corregir; ver `dev-tool <Cmd> <Acción> -Help` o `Help -Json` |
+| `necesita a una persona` / `necesita una accion` | Acción interactiva o falta la acción | Usar la alternativa indicada |
+| `requiere -Force` | `Port Kill` sin `-Force` | Verificar con `Port Who` y repetir con `-Force` |
+| `cookie` / `redirige al login` | Cookie de Atlassian vencida | Pedir a la persona que renueve `JIRA_SESSION_TOKEN` |
+| `no responde` / `no esta corriendo` | Servicio apagado | Ejecutar `<Servicio> Start` y reintentar |
+| `termino al arrancar` / `no respondio` | El servicio falló al levantar | Leer `error.failedOutput` (final del log) y reportar |
+| `No se encontro ... en` / `NO EXISTE` / `JSON invalido` | Configuración | Reportar a la persona; `Doctor` y `Config Validate` ayudan |
+| `es un proceso del sistema` | `Port Kill` sobre un proceso protegido | No reintentar |
+
+El campo `log` del JSON apunta al archivo con cada comando ejecutado, su salida y la traza de errores.

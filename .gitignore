@@ -1,0 +1,13 @@
+# Configuracion con la cookie de sesion de Atlassian (se versionan los *.example.json)
+config/jira.json
+config/confluence.json
+
+# Paginas exportadas de Confluence
+docs/confluence/
+
+# Resultados de tests y validaciones
+*.junit.xml
+junit*.xml
+testResults.xml
+release-notes.md
+dev-tool-*.zip

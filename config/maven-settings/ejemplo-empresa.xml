@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Perfil de ejemplo: copia este archivo por cada empresa (empresa-a.xml, empresa-b.xml...) -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.2.0 https://maven.apache.org/xsd/settings-1.2.0.xsd">
+
+  <!-- Repositorio local separado por empresa para no mezclar artefactos -->
+  <localRepository>${user.home}/.m2/repository-ejemplo</localRepository>
+
+  <servers>
+    <server>
+      <id>nexus-ejemplo</id>
+      <username>${env.NEXUS_USER}</username>
+      <password>${env.NEXUS_PASSWORD}</password>
+    </server>
+  </servers>
+
+  <mirrors>
+    <mirror>
+      <id>nexus-ejemplo</id>
+      <mirrorOf>*</mirrorOf>
+      <url>https://nexus.ejemplo.com/repository/maven-public/</url>
+    </mirror>
+  </mirrors>
+</settings>

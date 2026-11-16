@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool kafka.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["home"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "home": { "type": "string", "minLength": 1, "description": "Carpeta de Kafka (ruta corta y sin espacios, p.ej. C:\\kafka)." },
+    "mode": { "type": "string", "enum": ["kraft", "zookeeper"] },
+    "serverConfig": { "type": "string", "description": "Vacio = automatico segun version." },
+    "zookeeperConfig": { "type": "string" },
+    "zookeeperPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "bootstrapServer": { "type": "string", "pattern": "^[^,:]+:\\d+(,[^,:]+:\\d+)*$" },
+    "javaVersion": { "type": "string", "description": "name de settings.json -> java.versions (Kafka 4.x necesita Java 17+)." },
+    "javaHome": { "type": "string" },
+    "startupTimeoutSeconds": { "type": "integer", "minimum": 1 },
+    "defaultPartitions": { "type": "integer", "minimum": 1 },
+    "defaultReplicationFactor": { "type": "integer", "minimum": 1 },
+    "window": { "type": "string", "enum": ["auto", "hidden", "visible"], "description": "auto = oculto en modo no interactivo, ventana en interactivo." },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": ["string", "object"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "partitions": { "type": "integer", "minimum": 1 },
+          "replicationFactor": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

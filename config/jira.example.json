@@ -1,0 +1,9 @@
+{
+  "$schema": "./schemas/atlassian.schema.json",
+  "baseUrl": "https://miempresa.atlassian.net",
+  "email": "tu.correo@empresa.com",
+  "cookieName": "tenant.session.token",
+  "cookie": "%JIRA_SESSION_TOKEN%",
+  "subtaskIssueType": "",
+  "timeoutSeconds": 30
+}

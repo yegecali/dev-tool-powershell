@@ -1,0 +1,30 @@
+{
+  "$schema": "./schemas/profiles.schema.json",
+  "profiles": [
+    {
+      "name": "personal",
+      "description": "Proyectos propios, sin proxy",
+      "java": "21",
+      "maven": "3.9.9",
+      "proxy": null,
+      "env": {}
+    },
+    {
+      "name": "empresa-ejemplo",
+      "description": "Plantilla: copia y ajusta para cada empresa",
+      "java": "17",
+      "maven": "3.9.9",
+      "mavenSettings": "ejemplo-empresa",
+      "domainsFile": "domains.json",
+      "installCerts": false,
+      "proxy": {
+        "http": "http://proxy.empresa.com:8080",
+        "https": "http://proxy.empresa.com:8080",
+        "noProxy": "localhost,127.0.0.1,.empresa.com"
+      },
+      "env": {
+        "NEXUS_USER": "mi.usuario"
+      }
+    }
+  ]
+}

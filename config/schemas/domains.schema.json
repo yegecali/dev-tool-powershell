@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool domains.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["domains"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "domains": {
+      "type": "array",
+      "description": "Dominios cuyos certificados se instalan: 'host', 'host:puerto', 'https://host/...' u objeto.",
+      "items": {
+        "type": ["string", "object"],
+        "additionalProperties": false,
+        "properties": {
+          "host": { "type": "string", "minLength": 1 },
+          "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+          "alias": { "type": "string", "description": "Alias en el keystore (default: el host)." },
+          "enabled": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

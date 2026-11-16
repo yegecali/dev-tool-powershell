@@ -1,0 +1,11 @@
+{
+  "$schema": "./schemas/redis.schema.json",
+  "home": "C:\\bin\\redis",
+  "serverExe": "redis-server.exe",
+  "cliExe": "redis-cli.exe",
+  "configFile": "redis.windows.conf",
+  "host": "127.0.0.1",
+  "port": 6379,
+  "password": "",
+  "startupTimeoutSeconds": 10
+}

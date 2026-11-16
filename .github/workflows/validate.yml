@@ -1,0 +1,32 @@
+name: Validar scripts
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Sintaxis, ASCII, JSON, PSScriptAnalyzer y humo
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar PSScriptAnalyzer
+        shell: powershell
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          Get-Module -ListAvailable PSScriptAnalyzer | Select-Object Name, Version
+
+      - name: Validar scripts
+        uses: ./.github/actions/validate-scripts

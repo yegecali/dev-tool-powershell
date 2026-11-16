@@ -1,0 +1,42 @@
+{
+  "$schema": "./schemas/settings.schema.json",
+  "scope": "User",
+  "java": {
+    "default": "21",
+    "addToPath": true,
+    "versions": [
+      { "name": "21", "home": "C:\\bin\\jdk-21.0.12" },
+      { "name": "17", "home": "C:\\Program Files\\Java\\jdk-17" },
+      { "name": "8", "home": "C:\\Program Files\\Java\\jdk1.8.0_202" }
+    ]
+  },
+  "maven": {
+    "default": "3.9.9",
+    "setMavenHome": true,
+    "addToPath": true,
+    "versions": [
+      { "name": "3.9.9", "home": "C:\\tools\\apache-maven-3.9.9" },
+      { "name": "3.6.3", "home": "C:\\tools\\apache-maven-3.6.3" }
+    ]
+  },
+  "mavenSettings": {
+    "target": "%USERPROFILE%\\.m2\\settings.xml",
+    "backupDir": "%USERPROFILE%\\.m2\\settings-backups",
+    "profilesDir": "maven-settings",
+    "maxBackups": 20,
+    "profiles": [
+      { "name": "ejemplo-empresa", "file": "ejemplo-empresa.xml", "description": "Nexus de ejemplo" }
+    ]
+  },
+  "discoveryPaths": [],
+  "certificates": {
+    "domainsFile": "domains.json",
+    "keystore": "",
+    "storePassword": "changeit",
+    "importChain": true,
+    "backup": true,
+    "timeoutSeconds": 10,
+    "userTruststore": "auto",
+    "truststoreEnvVar": "JAVA_TOOL_OPTIONS"
+  }
+}

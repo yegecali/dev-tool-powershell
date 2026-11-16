@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool h2.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["databases"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "jar": { "type": "string", "description": "h2-x.y.z.jar o carpeta. Vacio = ultima version en ~\\.m2." },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "javaVersion": { "type": "string" },
+    "javaHome": { "type": "string" },
+    "baseDir": { "type": "string" },
+    "tcpPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "webPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "tcpPassword": { "type": "string" },
+    "allowOthers": { "type": "boolean" },
+    "ifNotExists": { "type": "boolean" },
+    "startupTimeoutSeconds": { "type": "integer", "minimum": 1 },
+    "window": { "type": "string", "enum": ["auto", "hidden", "visible"] },
+    "default": { "type": "string" },
+    "databases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[\\w.-]+$" },
+          "user": { "type": "string" },
+          "password": { "type": "string" },
+          "urlOptions": { "type": "string", "description": "Opciones JDBC, p.ej. ;MODE=PostgreSQL" },
+          "initScripts": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

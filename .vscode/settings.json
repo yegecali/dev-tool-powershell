@@ -1,0 +1,19 @@
+{
+  "powershell.scriptAnalysis.enable": true,
+  "powershell.scriptAnalysis.settingsPath": "PSScriptAnalyzerSettings.psd1",
+  "powershell.codeFormatting.preset": "OTBS",
+  "files.encoding": "utf8",
+  "files.trimTrailingWhitespace": true,
+  "[powershell]": {
+    "files.encoding": "utf8"
+  },
+  "json.schemas": [
+    { "fileMatch": ["config/settings.json"], "url": "./config/schemas/settings.schema.json" },
+    { "fileMatch": ["config/domains.json"], "url": "./config/schemas/domains.schema.json" },
+    { "fileMatch": ["config/profiles.json"], "url": "./config/schemas/profiles.schema.json" },
+    { "fileMatch": ["config/redis.json"], "url": "./config/schemas/redis.schema.json" },
+    { "fileMatch": ["config/kafka.json"], "url": "./config/schemas/kafka.schema.json" },
+    { "fileMatch": ["config/h2.json"], "url": "./config/schemas/h2.schema.json" },
+    { "fileMatch": ["config/jira.json", "config/confluence.json"], "url": "./config/schemas/atlassian.schema.json" }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool redis.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["home"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "home": { "type": "string", "minLength": 1, "description": "Carpeta de redis-server.exe (o Memurai)." },
+    "serverExe": { "type": "string" },
+    "cliExe": { "type": "string" },
+    "configFile": { "type": "string" },
+    "host": { "type": "string" },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "password": { "type": "string" },
+    "startupTimeoutSeconds": { "type": "integer", "minimum": 1 },
+    "window": { "type": "string", "enum": ["auto", "hidden", "visible"], "description": "auto = oculto en modo no interactivo, ventana en interactivo." }
+  }
+}

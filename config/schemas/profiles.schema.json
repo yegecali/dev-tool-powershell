@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool profiles.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profiles"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[\\w.-]+$", "description": "Nombre del perfil (dev-tool Profile Use -Name <name>)." },
+          "description": { "type": "string" },
+          "java": { "type": "string", "description": "name/version de settings.json -> java.versions." },
+          "maven": { "type": "string", "description": "name/version de settings.json -> maven.versions." },
+          "mavenSettings": { "type": "string", "description": "Perfil de settings.xml (archivo en maven-settings\\ sin .xml)." },
+          "domainsFile": { "type": "string", "description": "domains.json propio de la empresa (relativo a profiles.json)." },
+          "installCerts": { "type": "boolean", "description": "Instalar certificados al aplicar el perfil." },
+          "proxy": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "description": "HTTP_PROXY / HTTPS_PROXY / NO_PROXY. null = sin proxy (se quitan las variables).",
+            "properties": {
+              "http": { "type": "string" },
+              "https": { "type": "string" },
+              "noProxy": { "type": "string" }
+            }
+          },
+          "env": {
+            "type": "object",
+            "description": "Variables de entorno del usuario que define el perfil (null = quitarla).",
+            "additionalProperties": { "type": ["string", "null", "integer", "boolean"] }
+          }
+        }
+      }
+    }
+  }
+}

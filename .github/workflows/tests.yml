@@ -1,0 +1,66 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pester:
+    name: Pester (${{ matrix.shell }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # powershell = Windows PowerShell 5.1 (el que trae Windows); pwsh = PowerShell 7
+        shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Pester 5+
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          Get-Module -ListAvailable Pester | Sort-Object Version -Descending | Select-Object -First 1 Name, Version
+
+      - name: Ejecutar tests
+        run: |
+          $summary = Join-Path $env:RUNNER_TEMP 'pester-summary.json'
+          & .\tools\run-tests.ps1 -ResultFile $summary -JUnitFile "$env:RUNNER_TEMP\junit-${{ matrix.shell }}.xml" -Detailed
+          $code = $LASTEXITCODE
+          if (Test-Path $summary) {
+            $s = Get-Content $summary -Raw | ConvertFrom-Json
+            $md = @("### Pester (${{ matrix.shell }})", '', "| Total | OK | Fallidos | Duracion |", '|---|---|---|---|',
+                    "| $($s.total) | $($s.passed) | $($s.failed) | $($s.durationSeconds)s |")
+            foreach ($f in @($s.failures)) { if ($f) { $md += "- :x: **$($f.test)**: $($f.message)" } }
+            Add-Content $env:GITHUB_STEP_SUMMARY ($md -join "`n")
+          }
+          exit $code
+
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-${{ matrix.shell }}
+          path: ${{ runner.temp }}/junit-${{ matrix.shell }}.xml
+          if-no-files-found: ignore
+
+      - name: Logs de dev-tool (si fallo)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: devtool-logs-${{ matrix.shell }}
+          path: ~/AppData/Local/dev-tool/logs/
+          if-no-files-found: ignore

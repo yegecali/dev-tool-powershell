@@ -1,0 +1,17 @@
+{
+  "$schema": "./schemas/kafka.schema.json",
+  "home": "C:\\kafka",
+  "mode": "kraft",
+  "serverConfig": "",
+  "zookeeperConfig": "config\\zookeeper.properties",
+  "zookeeperPort": 2181,
+  "bootstrapServer": "localhost:9092",
+  "javaVersion": "21",
+  "javaHome": "",
+  "startupTimeoutSeconds": 60,
+  "defaultPartitions": 1,
+  "defaultReplicationFactor": 1,
+  "topics": [
+    { "name": "eventos-demo", "partitions": 3, "replicationFactor": 1 }
+  ]
+}

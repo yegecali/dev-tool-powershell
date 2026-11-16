@@ -1,0 +1,31 @@
+{
+  "$schema": "./schemas/h2.schema.json",
+  "jar": "",
+  "version": "2.3.232",
+  "javaVersion": "21",
+  "javaHome": "",
+  "baseDir": "%USERPROFILE%\\h2\\data",
+  "tcpPort": 9192,
+  "webPort": 8082,
+  "tcpPassword": "h2-shutdown",
+  "allowOthers": false,
+  "ifNotExists": true,
+  "startupTimeoutSeconds": 20,
+  "default": "demo",
+  "databases": [
+    {
+      "name": "demo",
+      "user": "sa",
+      "password": "",
+      "urlOptions": "",
+      "initScripts": ["sql\\demo.sql"]
+    },
+    {
+      "name": "pruebas-pg",
+      "user": "sa",
+      "password": "",
+      "urlOptions": ";MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH",
+      "initScripts": []
+    }
+  ]
+}

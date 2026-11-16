@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool jira.json / confluence.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["baseUrl", "cookie"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "baseUrl": { "type": "string", "pattern": "^https?://", "description": "https://miempresa.atlassian.net" },
+    "email": { "type": "string" },
+    "cookieName": { "type": "string" },
+    "cookie": { "type": "string", "minLength": 1, "description": "Valor de tenant.session.token o %VARIABLE% que lo contiene." },
+    "subtaskIssueType": { "type": "string", "description": "Jira: tipo de subtarea si el proyecto tiene varios." },
+    "timeoutSeconds": { "type": "integer", "minimum": 1 },
+    "defaultSpace": { "type": "string", "description": "Confluence: espacio por defecto." },
+    "defaultParentId": { "type": "string" },
+    "outputDir": { "type": "string" },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file"],
+        "properties": {
+          "file": { "type": "string" },
+          "title": { "type": "string" },
+          "space": { "type": "string" },
+          "parentId": { "type": "string" }
+        }
+      }
+    }
+  }
+}
