@@ -12,6 +12,9 @@ y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sec
 
 - Notificaciones de escritorio al terminar comandos, con la API nativa de Windows y sin dependencias.
   Se desactivan por invocación con `-NoNotify` o con `DEVTOOL_NOTIFY=0`.
+- `Jira UpdateField` muestra y devuelve la URL del ticket en cada actualización (`issues: [{key, url}]`).
+- Menú de Jira: "Mis subtareas pendientes" y "Mis tickets asignados (elegir tipo)" buscan lo asignado a la
+  persona sin pedir el ticket.
 - **Cookie de Atlassian desactualizada**: dev-tool lee el vencimiento de `tenant.session.token` (es un JWT) y avisa
   *"la cookie de sesión está vencida"* sin llamar a Jira; también detecta el rechazo de Atlassian (401 o
   redirección al login). Con una persona del otro lado (CLI o menú) ofrece actualizarla en el momento.

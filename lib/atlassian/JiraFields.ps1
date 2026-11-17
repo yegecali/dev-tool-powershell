@@ -94,11 +94,13 @@ function Set-JiraField {
     }
     $keys = Resolve-JiraTargets $Cfg $Issue $Target
     Write-Log "Actualizando '$($meta.name)' ($($meta.id)) en $($keys -join ', ')" -Level Step
-    foreach ($key in $keys) {
+    $updated = foreach ($key in $keys) {
         [void](Invoke-JiraApi $Cfg -Method PUT -Path "/rest/api/3/issue/$key" -Body @{ fields = @{ $meta.id = $converted } })
-        Write-Log "$key actualizado." -Level Ok
+        $url = "$($Cfg.BaseUrl)/browse/$key"
+        Write-Log "$key actualizado.  ->  $url" -Level Ok
+        [ordered]@{ key = $key; url = $url }
     }
-    [ordered]@{ field = $meta.id; fieldName = $meta.name; issues = @($keys) }
+    [ordered]@{ field = $meta.id; fieldName = $meta.name; issues = @($updated) }
 }
 
 function Add-JiraComment {

@@ -168,7 +168,7 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 | `Jira Subtasks -Issue K1[,K2]` | read | `[{key, summary, status, subtasks[{key,type,status,priority,summary}]}]` |
 | `Jira Fields [-Filter texto]` | read | `[{id, name, type, items}]` |
 | `Jira CreateSubtask -Issue K (-Summary "x" \| -SummaryFile <archivo>) [-Description "a\nb" \| -DescriptionFile <archivo.md>] [-Assignee me\|email\|accountId]` | write | `[{key, summary, url}]` |
-| `Jira UpdateField -Issue K[,K2] -Field <id o nombre> (-Value v \| -ValueFile <archivo.md> \| -ValueJson '<json>') [-Target Issue\|Subtasks\|All]` | write | `-ValueJson null` vacía el campo. El estado no se cambia aquí (transiciones) |
+| `Jira UpdateField -Issue K[,K2] -Field <id o nombre> (-Value v \| -ValueFile <archivo.md> \| -ValueJson '<json>') [-Target Issue\|Subtasks\|All]` | write | `{field, fieldName, issues: [{key, url}]}`. `-ValueJson null` vacía el campo. El estado no se cambia aquí (transiciones) |
 | `Jira Comment -Issue K[,K2] (-Comment "texto" \| -CommentFile <archivo.md>) [-Target Issue\|Subtasks\|All]` | write | `[{issue, commentId, url}]` |
 | `Confluence Me` / `Spaces` / `Pages [-Space S]` / `Children -PageId id` | read | Listas `[{id, title, ...}]` |
 | `Confluence Search -Search "texto o CQL" [-Space S]` | read | CQL si contiene `=` o `~` |

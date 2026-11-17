@@ -1,5 +1,12 @@
 # Busqueda de tickets por JQL (o por tipo, proyecto y estado) con /rest/api/3/search/jql.
 
+# JQL de "mis issues", con tipo opcional (para el menu: subtareas, bugs, historias, lo que pida la persona).
+function Get-JiraAssignedToMeJql([string]$Type) {
+    $jql = 'assignee = currentUser()'
+    if ($Type) { $jql += ' AND issuetype = "' + $Type.Replace('\', '\\').Replace('"', '\"') + '"' }
+    $jql + ' ORDER BY updated DESC'
+}
+
 # JQL a partir de los filtros. Jira Cloud rechaza las consultas sin ninguna restriccion ("unbounded").
 function Get-JiraSearchJql([string]$Jql, [string]$Type, [string]$Project, [string]$Status) {
     if ($Jql) { return $Jql }

@@ -19,7 +19,8 @@ function Show-JiraMenu {
         $cfg = Get-JiraConfig $Ctx.JiraConfigPath -AllowMissingCookie
         $choice = Read-MenuChoice "Jira  ($($cfg.BaseUrl))" @(
             'Verificar sesion', 'Consultar subtareas de un ticket', 'Crear subtareas',
-            'Actualizar un campo', 'Agregar comentario', 'Buscar campos (id/nombre)', 'Actualizar cookie de sesion')
+            'Actualizar un campo', 'Agregar comentario', 'Buscar campos (id/nombre)', 'Mis subtareas pendientes',
+            'Mis tickets asignados (elegir tipo)', 'Actualizar cookie de sesion')
         if ($choice -eq 0) { return }
 
         Invoke-MenuAction {
@@ -53,7 +54,12 @@ function Show-JiraMenu {
                     Add-JiraComment $cfg $keys $comment -Target $target
                 }
                 6 { Show-JiraFields $cfg (Read-MenuValue 'Filtro (vacio = todos)') }
-                7 {
+                7 { Show-JiraSearch $cfg (Get-JiraAssignedToMeJql 'Subtask') }
+                8 {
+                    $type = Read-MenuValue 'Tipo de issue (vacio = todos, ej. Story, Bug, Task, Subtask)'
+                    Show-JiraSearch $cfg (Get-JiraAssignedToMeJql $type)
+                }
+                9 {
                     $clip = Read-MenuYesNo 'La copiaste al portapapeles? (No = pegarla aqui, sin mostrarla)'
                     Update-AtlassianCookie -ConfigPath $Ctx.JiraConfigPath -Product 'Jira' -FromClipboard:$clip -RelatedConfigPaths @($Ctx.ConfluenceConfigPath)
                 }
