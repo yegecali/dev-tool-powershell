@@ -7,5 +7,6 @@
   "host": "127.0.0.1",
   "port": 6379,
   "password": "",
-  "startupTimeoutSeconds": 10
+  "startupTimeoutSeconds": 10,
+  "window": "visible"
 }

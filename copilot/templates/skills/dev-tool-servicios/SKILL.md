@@ -1,16 +1,17 @@
 ---
 name: dev-tool-servicios
-description: Levantar, revisar, operar y detener Redis, H2 y Kafka locales con dev-tool (estado, logs, tablas y consultas SQL en H2, tópicos y mensajes en Kafka). Úsala cuando haya que usar una base H2, Redis o Kafka en local para desarrollar o probar.
+description: Levantar, revisar, operar y detener Redis, H2, Kafka y apps .jar propias (configuradas en jars.json, p.ej. un cliente de Kafka como AKHQ) locales con dev-tool (estado, logs, tablas y consultas SQL en H2, tópicos y mensajes en Kafka). Úsala cuando haya que usar una base H2, Redis, Kafka o levantar un .jar en local para desarrollar o probar.
 ---
 
-# Redis, H2 y Kafka locales con dev-tool
+# Redis, H2, Kafka y apps .jar locales con dev-tool
 
 Todos los comandos: `{{DEVTOOL}} <Servicio> <Acción> ... -Json`.
 
-**Cómo corren:** `Start` levanta el servicio **en segundo plano** (sin ventana), espera a que el puerto responda y
-devuelve su estado. Si no levanta, el error trae el final del log en `error.failedOutput`. `Stop` detiene exactamente
-el proceso que levantó dev-tool. El servicio sigue vivo después del comando; si el entorno mata los procesos hijos
-al terminar, pide a la persona que lo levante desde su terminal.
+**Cómo corren:** `Start` levanta el servicio en una ventana de consola nueva (o sin ventana si la configuración de
+esta máquina lo pone en `hidden`), espera a que el puerto responda y devuelve su estado. Si no levanta, el error trae
+el final del log (modo oculto) o hay que revisar su ventana. `Stop` detiene exactamente el proceso que levantó
+dev-tool. El servicio sigue vivo después del comando; si el entorno mata los procesos hijos al terminar, pide a la
+persona que lo levante desde su terminal.
 
 Siempre: `Status` antes de usar un servicio, `Start` si `running` es `false`, y `Logs` si algo falla.
 
@@ -68,8 +69,10 @@ funcionan **con el servidor apagado** (abren el archivo directamente); con el se
 | Enviar un mensaje | `{{DEVTOOL}} Kafka Produce -Topic pedidos -Message "hola" -Json` | `{topic, sent}` |
 | Enviar varios (uno por línea) | `{{DEVTOOL}} Kafka Produce -Topic pedidos -MessageFile mensajes.txt -Json` | |
 | Con clave (`clave:valor` por línea) | `... Kafka Produce -Topic pedidos -MessageFile mensajes.txt -WithKey -Json` | |
+| Abrir un producer para que la persona escriba mensajes | `{{DEVTOOL}} Kafka Produce -Topic pedidos -Json` | abre una ventana nueva; `data` = `null` |
 | Leer mensajes | `{{DEVTOOL}} Kafka Consume -Topic pedidos -FromBeginning -MaxMessages 10 -Json` | `[{timestamp, partition, key, value}]` (espera hasta 10 s) |
 | Leer con un grupo de consumo | `... Kafka Consume -Topic pedidos -Group mi-grupo -MaxMessages 10 -Json` | |
+| Abrir un consumer continuo para la persona | `{{DEVTOOL}} Kafka Consume -Topic pedidos -Json` | abre una ventana nueva; `data` = `null` |
 | Borrar un tópico | `{{DEVTOOL}} Kafka DeleteTopic -Topic pedidos -Json` | `{deleted, brokerRestarted}` |
 | Logs del broker | `{{DEVTOOL}} Kafka Logs -Lines 50 -Json` | |
 | Detener | `{{DEVTOOL}} Kafka Stop -Json` | |
@@ -77,9 +80,32 @@ funcionan **con el servidor apagado** (abren el archivo directamente); con el se
 - `bootstrap` (por defecto `localhost:9092`) es lo que va en `spring.kafka.bootstrap-servers`.
 - Mensajes JSON: escríbelos en un archivo (uno por línea) con `-MessageFile`; por la línea de comandos las comillas
   se pierden.
-- `Consume` siempre con `-MaxMessages`; sin él es interactivo.
+- `Produce` sin `-Message`/`-MessageFile` y `Consume` sin `-MaxMessages` no son interactivos "prohibidos": abren el
+  producer/consumer real de Kafka en una ventana de consola nueva para que la persona escriba o vea mensajes ahí.
+  Úsalos así cuando la persona pida "abrir un productor/consumidor"; el comando en sí termina enseguida (`data` =
+  `null`) y la ventana queda corriendo sola.
 - `DeleteTopic` borra sin confirmación: confírmalo con la persona. En Windows Kafka se cae al borrar un tópico;
   dev-tool lo detecta, limpia y lo vuelve a levantar (~20 s, `brokerRestarted: true`).
+
+## Apps .jar propias (jars.json): p. ej. un cliente de Kafka como AKHQ
+
+Cuando la persona pida "levanta/arranca/abre un cliente de Kafka" (o cualquier app que corra como `.jar`), usa el
+comando `Jar`, no asumas que hay que escribir un script nuevo. La app y su jar ya deben estar declarados en
+`jars.json` (nombre, ruta del jar, puerto, etc.); si no existe la entrada, dile a la persona que la agregue ahí
+(no inventes la ruta del jar).
+
+| Tarea | Comando | `data` |
+|---|---|---|
+| Ver que apps hay configuradas | `{{DEVTOOL}} Jar List -Json` | `[{name, jar, port, url}]` |
+| Levantar una | `{{DEVTOOL}} Jar Start -Name akhq -Json` | `{name, jar, running, port, url, service}`; si `running: true` y hay `url`, esa es la dirección a dar a la persona (p. ej. `http://localhost:8080` para AKHQ) |
+| Estado (de una o de todas sin `-Name`) | `{{DEVTOOL}} Jar Status -Json` | igual que `Start` |
+| Logs (si corrió sin ventana) | `{{DEVTOOL}} Jar Logs -Name akhq -Lines 50 -Json` | líneas del log |
+| Detener | `{{DEVTOOL}} Jar Stop -Name akhq -Json` | — |
+
+- Si `jars.json` solo tiene una app configurada, `-Name` se puede omitir en todas las acciones.
+- Tras un `Start` exitoso, dile a la persona dónde quedó arriba (la `url` del resultado), no solo "se levantó".
+- Si `Start` falla porque el jar no existe en la ruta configurada, o porque el puerto ya está en uso: igual que con
+  Redis/Kafka/H2, revisa `error.hint`/`error.failedOutput`, o usa `Port Who -Port <puerto>`.
 
 ## Puertos ocupados
 

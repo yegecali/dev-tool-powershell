@@ -12,6 +12,7 @@ function Get-ConfigFileMap($Ctx) {
         redis      = @{ File = $Ctx.RedisConfigPath; Schema = Join-Path $dir 'redis.schema.json' }
         kafka      = @{ File = $Ctx.KafkaConfigPath; Schema = Join-Path $dir 'kafka.schema.json' }
         h2         = @{ File = $Ctx.H2ConfigPath; Schema = Join-Path $dir 'h2.schema.json' }
+        jars       = @{ File = $Ctx.JarsConfigPath; Schema = Join-Path $dir 'jars.schema.json' }
         jira       = @{ File = $Ctx.JiraConfigPath; Schema = Join-Path $dir 'atlassian.schema.json' }
         confluence = @{ File = $Ctx.ConfluenceConfigPath; Schema = Join-Path $dir 'atlassian.schema.json' }
     }
@@ -67,7 +68,7 @@ function Invoke-ConfigValidate {
 
 Register-DevToolCommand 'Config' 'Archivos de configuracion: validacion contra los esquemas JSON' -Group 'Diagnostico' -Actions @(
     New-DevToolAction 'Validate' 'Valida config\*.json (sintaxis, tipos, claves obligatorias y desconocidas)' -Params @(
-        New-DevToolParam Name -Values settings, domains, profiles, redis, kafka, h2, jira, confluence -Help 'Validar solo un archivo'
+        New-DevToolParam Name -Values settings, domains, profiles, redis, kafka, h2, jars, jira, confluence -Help 'Validar solo un archivo'
     ) -Run { param($p, $ctx) Invoke-ConfigValidate $ctx $p.Name }
     New-DevToolAction 'Paths' 'Rutas de los archivos de configuracion en uso' -Run {
         param($p, $ctx)

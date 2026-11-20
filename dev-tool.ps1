@@ -126,7 +126,7 @@ try {
         # Rutas de configuracion (por defecto config\*.json junto a dev-tool.ps1)
         $configDefaults = [ordered]@{
             ConfigPath = 'settings.json'; ProfilesConfigPath = 'profiles.json'; RedisConfigPath = 'redis.json'; KafkaConfigPath = 'kafka.json'
-            JiraConfigPath = 'jira.json'; H2ConfigPath = 'h2.json'; ConfluenceConfigPath = 'confluence.json'
+            JiraConfigPath = 'jira.json'; H2ConfigPath = 'h2.json'; ConfluenceConfigPath = 'confluence.json'; JarsConfigPath = 'jars.json'
         }
         $paths = @{}
         foreach ($k in $configDefaults.Keys) {
@@ -180,6 +180,7 @@ if ($exitCode -eq 0 -and $invocation) {
             Config = $config; ConfigDir = $configDir; ConfigPath = $paths.ConfigPath; DomainsPath = $domainsPath
             ProfilesConfigPath = $paths.ProfilesConfigPath; RedisConfigPath = $paths.RedisConfigPath; KafkaConfigPath = $paths.KafkaConfigPath
             JiraConfigPath = $paths.JiraConfigPath; H2ConfigPath = $paths.H2ConfigPath; ConfluenceConfigPath = $paths.ConfluenceConfigPath
+            JarsConfigPath = $paths.JarsConfigPath
             JavaHome = $javaHome; JavaVersions = $javaVersions
         }
 
@@ -288,19 +289,6 @@ if ($jsonMode -or $resultFile) {
         catch { Write-Log "No se pudo escribir -ResultFile ${resultFile}: $($_.Exception.Message)" -Level Warn }
     }
     if ($jsonMode) { Write-Output $resultJson }
-}
-# Mismo criterio que el resumen; solo acciones resueltas, sin menus ni ayuda.
-if ($showFrame -and $invocation -and $invocation.Action -and -not (Test-RawSwitch 'NoNotify')) {
-    $notificationLabel = (@($invocation.CommandName, $invocation.ActionName) | Where-Object { $_ }) -join ' '
-    $notificationMessage = if ($exitCode -eq 0) {
-        "$notificationLabel termino OK en $(Format-Duration $clock.Elapsed)"
-    }
-    else {
-        $detail = [string]$errorInfo.message
-        if ($detail.Length -gt 120) { $detail = $detail.Substring(0, 117) + '...' }
-        "${notificationLabel} fallo: $detail"
-    }
-    Show-DevToolNotification -Title 'dev-tool' -Message $notificationMessage -Success:($exitCode -eq 0)
 }
 Restore-DevToolUi
 exit $exitCode

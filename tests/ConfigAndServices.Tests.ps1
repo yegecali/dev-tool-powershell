@@ -6,6 +6,7 @@ Describe 'Esquemas de configuracion' {
             ConfigPath = Join-Path $script:Root 'config\settings.json'; DomainsPath = Join-Path $script:Root 'config\domains.json'
             ProfilesConfigPath = Join-Path $script:Root 'config\profiles.json'; RedisConfigPath = Join-Path $script:Root 'config\redis.json'
             KafkaConfigPath = Join-Path $script:Root 'config\kafka.json'; H2ConfigPath = Join-Path $script:Root 'config\h2.json'
+            JarsConfigPath = Join-Path $script:Root 'config\jars.json'
             JiraConfigPath = Join-Path $script:Root 'config\jira.json'; ConfluenceConfigPath = Join-Path $script:Root 'config\confluence.json'
         }
         $map = Get-ConfigFileMap $ctx

@@ -8,8 +8,9 @@ Referencia para agentes, CI y scripts. Cómo funciona por dentro y cómo se conf
    acciones válidas.
 2. **Usa `-Json`** (o `-ResultFile <ruta>`). Decide por `exitCode`/`ok` y lee los resultados en `data`, no en el texto.
 3. **Antes de cambiar estado, prueba con `-DryRun`** (acciones con efecto `write`).
-4. **No uses acciones `interactive`** (`Redis Cli`, `H2 Shell`; `Kafka Produce` sin `-Message`/`-MessageFile`;
-   `Kafka Consume` sin `-MaxMessages`). Fallan con exit 2 e indican la alternativa.
+4. **No uses acciones `interactive`** (`Redis Cli`, `H2 Shell`). Fallan con exit 2 e indican la alternativa.
+   `Kafka Produce` sin `-Message`/`-MessageFile` y `Kafka Consume` sin `-MaxMessages` abren el producer/consumer de
+   Kafka en una ventana nueva (persona interactúa ahí); no esperan resultado ni devuelven `data`.
 5. **`Port Kill` necesita `-Force`.** Comprueba antes con `Port Who` qué proceso vas a matar.
 6. **No repitas credenciales en tus mensajes.** dev-tool oculta `-Key` y los JWT en su salida y en el log.
 7. **Si el error es de configuración** (ruta inexistente, JSON inválido), repórtalo a la persona con `error.hint`;
@@ -54,12 +55,10 @@ Se pueden poner en cualquier posición.
 | `-DryRun` | No modifica nada; muestra lo que haría |
 | `-Quiet` | No muestra cada comando externo (igual quedan en el log) |
 | `-NoEmoji` | Salida ASCII |
-| `-NoNotify` | No muestra la notificación de escritorio al terminar |
 | `-Help` | Ayuda del comando/acción indicados (no valida requeridos) |
-| `-ConfigPath`, `-DomainsPath`, `-ProfilesConfigPath`, `-RedisConfigPath`, `-KafkaConfigPath`, `-H2ConfigPath`, `-JiraConfigPath`, `-ConfluenceConfigPath` | Otros archivos de configuración (por defecto `config\*.json`) |
+| `-ConfigPath`, `-DomainsPath`, `-ProfilesConfigPath`, `-RedisConfigPath`, `-KafkaConfigPath`, `-H2ConfigPath`, `-JarsConfigPath`, `-JiraConfigPath`, `-ConfluenceConfigPath` | Otros archivos de configuración (por defecto `config\*.json`) |
 
-Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0`, `DEVTOOL_EMOJI=1|0`, `DEVTOOL_NOTIFY=1|0` (notificaciones
-activadas por defecto; `0` las desactiva), `JIRA_SESSION_TOKEN` (cookie de
+Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0`, `DEVTOOL_EMOJI=1|0`, `JIRA_SESSION_TOKEN` (cookie de
 Atlassian, la define la persona).
 
 ## 4. Resultado y exit codes
@@ -147,8 +146,8 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 | `Kafka CreateTopic -Topic <t> [-Partitions n] [-ReplicationFactor n]` | write | Idempotente |
 | `Kafka CreateTopics` | write | Crea los `topics` de kafka.json |
 | `Kafka DeleteTopic -Topic <t>` | write | **Borra el tópico sin confirmación** → `{deleted, brokerRestarted}`. En Windows Kafka se cae al borrar (KAFKA-1194): dev-tool limpia las carpetas del tópico y lo reinicia (tarda ~20 s); `brokerRestarted` = `true` |
-| `Kafka Produce -Topic <t> (-Message "x" \| -MessageFile <archivo>) [-WithKey]` | write | `-WithKey`: cada mensaje es `clave:valor` → `{topic, sent}` |
-| `Kafka Consume -Topic <t> -MaxMessages n [-FromBeginning] [-Group g]` | read | Timeout 10 s → `data` = `[{timestamp, partition, key, value}]` |
+| `Kafka Produce -Topic <t> (-Message "x" \| -MessageFile <archivo>) [-WithKey]` | write | `-WithKey`: cada mensaje es `clave:valor` → `{topic, sent}`. Sin `-Message`/`-MessageFile`: abre el producer interactivo en una ventana nueva → `data` = `null` |
+| `Kafka Consume -Topic <t> [-MaxMessages n] [-FromBeginning] [-Group g]` | read | Con `-MaxMessages`: timeout 10 s → `data` = `[{timestamp, partition, key, value}]`. Sin `-MaxMessages`: abre el consumer continuo en una ventana nueva → `data` = `null` |
 | `H2 Download` | write | Baja el jar de Maven Central a `~\.m2` |
 | `H2 Start` / `Stop` / `Status` / `Logs [-Lines n]` | window / write / read / read | `Status`: bases, URL JDBC, tamaño |
 | `H2 Tables` / `Describe -Table T` / `Select -Table T [-Limit n]` | read | `data` = filas (objetos columna → valor) |
@@ -156,6 +155,22 @@ proceso aparte y vuelve) · **interactive** (requiere persona: no usar).
 | `H2 RunScript -ScriptFile <archivo.sql>` / `Init` / `Export [-ScriptFile <salida>]` | write / write / read | Todas aceptan `-Database <db>` (default de h2.json) |
 | `H2 Console` | window | Abre el navegador |
 | `H2 Shell` | interactive | No usar: usar `Query`/`RunScript` |
+
+### Apps .jar propias (jars.json)
+
+Cada app se configura en `jars.json` (`name`, `jar`, `javaVersion`/`javaHome`, `args`, `jarArgs`, `env`, `port`,
+`url`, `window`, `startupTimeoutSeconds`). Se arranca como `java [args] -jar <jar> [jarArgs]`. Sirve para clientes o
+herramientas propias que corren como jar (p. ej. un cliente de Kafka como AKHQ).
+
+| Invocación | Efecto | Qué hace / `data` |
+|---|---|---|
+| `Jar List` | read | Apps configuradas → `[{name, jar, port, url}]` |
+| `Jar Start [-Name <app>]` | window | Levanta la app (ventana nueva, o sin ventana según `window`/modo no interactivo); espera el `port` si esta configurado. Sin `-Name`: solo si hay una sola app → `{name, jar, running, port, url, service}` |
+| `Jar Status [-Name <app>]` | read | Estado de una app, o de todas si no se indica `-Name` |
+| `Jar Logs [-Name <app>] [-Lines n]` | read | Últimas líneas del log (solo si corrió sin ventana) |
+| `Jar Stop [-Name <app>]` | write | Detiene exactamente el proceso que levantó dev-tool |
+
+`-Name` se puede omitir si `jars.json` solo tiene una app configurada.
 
 ### Atlassian (requiere `JIRA_SESSION_TOKEN`)
 
@@ -201,6 +216,9 @@ Todas aceptan `-Text "x"` (o pipeline) o `-InputFile <archivo>`, `-OutFile <arch
 | `Util B64Decode -Text "<b64>" [-OutFile f]` | read | Texto (con `-OutFile` guarda los bytes) |
 | `Util Hash -Text "x" [-Algorithm MD5\|SHA1\|SHA256\|SHA384\|SHA512\|All] [-Format Hex\|HEX\|Base64] [-Key secreto]` | read | Hash (o HMAC con `-Key`); `All` = una línea por algoritmo |
 | `Util Jwt -Text "<token o Bearer token>" [-Key secreto]` | read | `{algorithm, status (valid\|expired\|not-yet-valid\|no-exp), signature, expiresInSeconds, times, header, payload}`. Firma inválida con `-Key` → exit 1. Vencido no es error |
+| `Git File -FilePath <ruta> -OutFile <destino> [-Repo <ruta local\|owner/repo\|URL>] [-Ref <rama\|tag\|commit>]` | write | Un archivo de un repo local (default: directorio actual) o de GitHub sin clonar (via `gh api`) → `{source, ref, path, outFile, bytes}` |
+| `Git Commit -Commit <sha\|rama\|tag> [-Repo <ruta>] [-Stat] [-File <ruta>]` | read | Metadatos y diff de un commit de un repo local → `{commit, author, date, subject, body, filesChanged, diff}` |
+| `Git ChangesSince [-Since <commit\|rama\|tag>] [-Base <rama>] [-Repo <ruta>] [-Stat]` | read | Commits y diff desde `-Since` (o el ultimo merge/PR en `-Base`, default `main`/`master`) hasta `HEAD` → `{repo, since, sinceCommit, until, commits, filesChanged, diff}` |
 | `Port Who -Port 8080[,9092]` | read | `[{port, free, processes[{pid, name, app, path, startTime, command, protected}]}]` |
 | `Port List [-Filter java]` | read | `[{port, pid, name, app, address}]` |
 | `Port Kill -Port 8080 -Force` | write | `[{port, pid, name, app}]`. Procesos del sistema: exit 1 |
@@ -210,7 +228,7 @@ Todas aceptan `-Text "x"` (o pipeline) o `-InputFile <archivo>`, `-OutFile <arch
 | Invocación | Efecto | `data` |
 |---|---|---|
 | `Doctor [-Online]` | read | `{summary{ok,warn,error,info}, checks[{area,name,status,detail,fix}]}`. Exit 1 solo si hay `error` |
-| `Config Validate [-Name settings\|domains\|profiles\|redis\|kafka\|h2\|jira\|confluence]` | read | `[{name, file, status (ok\|warning\|error\|missing), issues[{path,level,message}]}]` |
+| `Config Validate [-Name settings\|domains\|profiles\|redis\|kafka\|h2\|jars\|jira\|confluence]` | read | `[{name, file, status (ok\|warning\|error\|missing), issues[{path,level,message}]}]` |
 | `Config Paths` | read | Rutas de configuración en uso |
 | `Help [Comando [Acción]]` | read | Con `-Json`: catálogo completo |
 | `Logs [-Lines n]` | read | Últimas líneas del log de hoy |
@@ -245,6 +263,11 @@ dev-tool.cmd Kafka Produce -Topic pedidos -MessageFile C:\datos\mensajes.txt -Js
 dev-tool.cmd Kafka Consume -Topic pedidos -FromBeginning -MaxMessages 10 -Json
 dev-tool.cmd Kafka Logs -Lines 50 -Json
 
+:: Cliente de Kafka propio (jar), configurado en jars.json
+dev-tool.cmd Jar Start -Name akhq -Json
+dev-tool.cmd Jar Status -Name akhq -Json
+dev-tool.cmd Jar Stop -Name akhq -Json
+
 :: H2
 dev-tool.cmd H2 Start -Json
 dev-tool.cmd H2 Init -Database demo -Json
@@ -257,6 +280,12 @@ dev-tool.cmd Jira Comment -Issue PROJ-123 -Comment "Desplegado en QA" -Target Al
 :: Confluence
 dev-tool.cmd Confluence Read -PageId 123456 -Json
 dev-tool.cmd Confluence Publish -InputFile C:\repo\docs\arquitectura.md -Title "Arquitectura" -Space DEV -Json
+
+:: Git: bajar un archivo, ver un commit, ver que cambio desde el ultimo PR
+dev-tool.cmd Git File -FilePath "src/app.config.json" -OutFile C:\datos\app.config.json -Repo C:\repos\otro-proyecto -Json
+dev-tool.cmd Git File -FilePath "README.md" -OutFile C:\datos\README.md -Repo owner/repo -Ref v1.2.0 -Json
+dev-tool.cmd Git Commit -Commit a1b2c3d -Json
+dev-tool.cmd Git ChangesSince -Stat -Json
 
 :: Utilidades
 dev-tool.cmd Util Jwt -Text "%TOKEN%" -Json

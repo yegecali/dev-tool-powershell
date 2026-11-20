@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "dev-tool jars.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apps"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "apps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "jar"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[\\w.-]+$", "description": "Identificador: dev-tool Jar Start -Name <name>" },
+          "jar": { "type": "string", "description": "Ruta al .jar" },
+          "javaVersion": { "type": "string" },
+          "javaHome": { "type": "string" },
+          "args": { "type": "array", "items": { "type": "string" }, "description": "Argumentos antes de -jar (p.ej. -Dserver.port=8080)" },
+          "jarArgs": { "type": "array", "items": { "type": "string" }, "description": "Argumentos despues del jar" },
+          "env": { "type": "object", "description": "Variables de entorno para el proceso (nombre -> valor)" },
+          "workingDirectory": { "type": "string" },
+          "port": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Puerto a esperar; sin el, solo se confirma que el proceso no termino" },
+          "url": { "type": "string", "description": "URL para reportar cuando esta arriba; vacio = http://localhost:<port>" },
+          "window": { "type": "string", "enum": ["auto", "hidden", "visible"] },
+          "startupTimeoutSeconds": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  }
+}

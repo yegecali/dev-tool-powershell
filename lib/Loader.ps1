@@ -15,15 +15,15 @@
 # al final, cuando ya existen las funciones que usan sus acciones.
 
 $devToolLibOrder = [ordered]@{
-    core        = 'Config', 'Ui', 'Log', 'Notify', 'Interactive', 'Process', 'Steps', 'Errors', 'System'
+    core        = 'Config', 'Ui', 'Log', 'Interactive', 'Process', 'Steps', 'Errors', 'System'
     registry    = 'Registry', 'Parser', 'Help'
     java        = 'EnvVariables', 'EnvSetup', 'VersionCatalog', 'VersionSelect', 'TlsFetcher', 'Keystore', 'Truststore',
     'Certificates', 'MavenSettings', 'MavenSettingsActions', 'Profiles', 'ProfileUse', 'JavaCommands'
     services    = 'ServiceState', 'ServiceProcess', 'Redis', 'KafkaConfig', 'KafkaServer', 'KafkaTopics', 'KafkaMessages',
-    'KafkaCommands', 'H2Config', 'H2Connection', 'H2Server', 'H2Data', 'H2Commands'
+    'KafkaCommands', 'H2Config', 'H2Connection', 'H2Server', 'H2Data', 'H2Commands', 'JarsConfig', 'JarsServer', 'JarsCommands'
     atlassian   = 'Cookie', 'Http', 'CookieUpdate', 'JiraMarkdown', 'JiraIssues', 'JiraFields', 'JiraSearch', 'JiraCommands', 'ConfluenceRead',
     'ConfluenceMarkdown', 'ConfluenceWrite', 'ConfluenceCommands'
-    utils       = 'Encoding', 'Hash', 'Jwt', 'UtilCommands', 'Ports', 'PortActions'
+    utils       = 'Encoding', 'Hash', 'Jwt', 'UtilCommands', 'GitRepo', 'GitCommands', 'Ports', 'PortActions'
     diagnostics = 'ConfigSchema', 'ConfigValidate', 'DoctorEnvChecks', 'DoctorServiceChecks', 'Doctor', 'DevTasks', 'CopilotSetup'
     menu        = 'MenuCore', 'MainMenu', 'ServiceMenus', 'AtlassianMenus', 'UtilMenus'
 }

@@ -61,12 +61,10 @@ dev-tool Util Jwt -Text 'Bearer eyJ...'          # leer un token
 | `-DryRun` | Muestra lo que haría sin cambiar nada |
 | `-Quiet` | No muestra cada comando externo (igual quedan en el log) |
 | `-NoEmoji` | Salida en texto plano |
-| `-NoNotify` | No muestra la notificación de escritorio al terminar |
 | `-NonInteractive` | Nunca pregunta nada (sección 5.5) |
 | `-Json` / `-ResultFile <ruta>` | Resultado en JSON con los datos de la acción (para scripts y agentes) |
 
-Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0`, `DEVTOOL_EMOJI=1|0` y `DEVTOOL_NOTIFY=1|0`
-(notificaciones activadas por defecto; `0` las desactiva).
+Variables de entorno: `DEVTOOL_NONINTERACTIVE=1|0` y `DEVTOOL_EMOJI=1|0`.
 
 ## 4. Funciones principales
 

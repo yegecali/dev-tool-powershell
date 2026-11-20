@@ -9,6 +9,7 @@
   "bootstrapServer": "localhost:9092",
   "javaVersion": "21",
   "javaHome": "",
+  "window": "visible",
   "startupTimeoutSeconds": 60,
   "defaultPartitions": 1,
   "defaultReplicationFactor": 1,

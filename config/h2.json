@@ -10,6 +10,7 @@
   "tcpPassword": "h2-shutdown",
   "allowOthers": false,
   "ifNotExists": true,
+  "window": "visible",
   "startupTimeoutSeconds": 20,
   "default": "demo",
   "databases": [

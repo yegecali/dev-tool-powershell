@@ -6,7 +6,6 @@ function Send-KafkaMessage {
     param($Cfg, [string]$Topic, [string[]]$Message, [switch]$WithKey, [string]$MessageFile)
     if (-not $Topic) { throw 'Falta el nombre del topico (-Topic).' }
     $Message = @(@($Message | Where-Object { $_ -ne $null -and "$_" -ne '' }) + $(if ($MessageFile) { Read-ValueFile $MessageFile 'mensajes' } else { @() }))
-    if ($Message.Count -eq 0) { Assert-Interactive 'El producer interactivo de Kafka' 'Pasa los mensajes con -Message "texto" o -MessageFile <archivo> (uno por linea).' }
     Assert-KafkaRunning $Cfg
     $producerArgs = @('--bootstrap-server', $Cfg.Bootstrap, '--topic', $Topic)
     $prop = Get-KafkaPropertyFlag $Cfg 'reader'
@@ -55,7 +54,6 @@ function ConvertFrom-KafkaConsumerLine([string]$Line) {
 function Receive-KafkaMessage {
     param($Cfg, [string]$Topic, [switch]$FromBeginning, [string]$Group, [int]$MaxMessages)
     if (-not $Topic) { throw 'Falta el nombre del topico (-Topic).' }
-    if ($MaxMessages -le 0) { Assert-Interactive 'El consumer continuo de Kafka' 'Usa -MaxMessages N para leer N mensajes y terminar.' }
     Assert-KafkaRunning $Cfg
     $prop = Get-KafkaPropertyFlag $Cfg 'formatter'
     $consumerArgs = @('--bootstrap-server', $Cfg.Bootstrap, '--topic', $Topic,

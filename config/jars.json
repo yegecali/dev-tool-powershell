@@ -1,0 +1,19 @@
+{
+  "$schema": "./schemas/jars.schema.json",
+  "apps": [
+    {
+      "name": "akhq",
+      "jar": "C:\\binarios\\akhq.jar",
+      "javaVersion": "21",
+      "javaHome": "",
+      "args": [],
+      "jarArgs": [],
+      "env": {},
+      "workingDirectory": "",
+      "port": 8080,
+      "url": "",
+      "window": "visible",
+      "startupTimeoutSeconds": 30
+    }
+  ]
+}
