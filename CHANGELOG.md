@@ -10,6 +10,12 @@ y el workflow de release verifica que coincida con el tag `vX.Y.Z` y con una sec
 
 ### Agregado
 
+- **Diagnóstico de "Acceso denegado" / antivirus-EDR corporativo:** si `%LOCALAPPDATA%\dev-tool\logs` no se puede
+  crear o escribir, dev-tool intenta `%TEMP%\dev-tool\logs` como respaldo y, si tampoco funciona, expone el motivo
+  en `logInitError` (resultado `-Json`/`-ResultFile`) en vez de perderlo en silencio. `dev-tool.cmd` ahora también
+  deja `launch.log` con la hora de cada intento de lanzamiento y su exit code, escrito solo con comandos internos
+  de `cmd.exe`, para poder cruzarlo con el Visor de eventos o la consola de seguridad cuando el antivirus/EDR
+  (CrowdStrike, Defender, AppLocker…) bloquea el lanzamiento de `powershell`/`pwsh` antes de que dev-tool corra.
 - Notificaciones de escritorio al terminar comandos, con la API nativa de Windows y sin dependencias.
   Se desactivan por invocación con `-NoNotify` o con `DEVTOOL_NOTIFY=0`.
 - `Jira UpdateField` muestra y devuelve la URL del ticket en cada actualización (`issues: [{key, url}]`).
