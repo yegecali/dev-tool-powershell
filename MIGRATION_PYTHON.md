@@ -19,16 +19,23 @@ ejecución de scripts/interpretes en general) y conviene hablarlo con IT/segurid
 
 ## Como probarlo
 
+Ya no hay `dev-tool.cmd` ni ningun `.ps1` involucrado en el lanzamiento (se quito a pedido explicito:
+nada de batch ni PowerShell). Dos formas de correrlo, ambas Python puro:
+
 ```bat
-dev-tool.cmd Help
-dev-tool.cmd Util Hash -Text "hola" -Algorithm SHA256
-dev-tool.cmd Util Jwt -Text "<token>"
-dev-tool.cmd Help -Json
+rem Sin instalar nada:
+python dev-tool.py Help
+python dev-tool.py Util Hash -Text "hola" -Algorithm SHA256
+
+rem Instalado como paquete (una vez): deja el comando "dev-tool" en el PATH del venv/usuario.
+pip install -e .
+dev-tool Help -Json
 ```
 
 Sin dependencias de terceros: todo el codigo en `devtool/` usa solo la libreria estandar de Python
 (3.8+). Esto es a proposito: instalar paquetes de PyPI es otro vector que un EDR corporativo puede
-bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migrado hasta ahora.
+bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migrado hasta ahora
+(ver la nota sobre `Ports`/`services`/`Doctor` mas abajo: ahi es donde esta decision se vuelve dificil).
 
 ## Que esta migrado
 
@@ -41,11 +48,14 @@ bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migr
 | Errores (hints, exit 1 vs 2, `error.code`) | OK | `devtool/errors.py` |
 | JSON de resultado (mismo esquema que la version PowerShell: `ok`, `exitCode`, `data`, `error`, `log`, `logInitError`...) | OK | `devtool/cli.py` |
 | `Util` completo (UrlEncode/Decode, B64Encode/Decode, Hash/HMAC, Jwt) | OK | `devtool/commands/util_commands.py`, `devtool/textio.py`, `devtool/hash_util.py`, `devtool/jwt_util.py` |
+| Ejecucion de comandos externos (ocultar secretos, `last_failure` para `error.failedCommand/failedOutput`) | OK | `devtool/process_run.py` |
+| `Git` completo (File/Commit/ChangesSince) | OK, probado contra este mismo repo | `devtool/commands/git_commands.py`, `devtool/git_repo.py` |
+| Entry point instalable (`pip install -e .` → comando `dev-tool`), sin `.cmd` ni `.ps1` | OK | `pyproject.toml`, `dev-tool.py` |
 
 ## Que falta (en este orden, segun lo que probablemente mas se usa)
 
-- **Port / Doctor / Config Validate**: utilidades de diagnostico, sin dependencias de Java.
-- **Git** (File/Commit/ChangesSince): usa el `git` CLI via subprocess, bajo riesgo.
+- **`Port`** (Who/List/Kill) y **`Doctor`/`Config Validate`**: ver la nota de diseno sobre `wmic` vs
+  una dependencia como `psutil` mas abajo — es la primera decision que hay que tomar antes de seguir.
 - **Java/Maven** (`Versions`, `Env`, `Certs`, `M2Settings`, `Profile`): necesita `winreg` para
   detectar JDKs instalados, `certutil`/keystore de Java para certificados, y tocar PATH/variables de
   usuario. Esto es Windows-especifico: como este contenedor es Linux, no se puede probar de verdad
@@ -58,17 +68,41 @@ bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migr
   `Comando Accion` explicitos y `-NonInteractive`/`-Json`, que es exactamente lo que este CLI resuelve
   primero. Si hace falta un menu para uso humano, se agrega despues.
 
+## Decision pendiente: `wmic`/`tasklist` vs una dependencia (`psutil`)
+
+`Port Who`/`Port Kill`/`Port List` (y `Doctor`, que revisa servicios) necesitan, para cada PID que
+escucha en un puerto: nombre del proceso, **linea de comando completa** (para distinguir "es Kafka"
+de "es H2" de "es un Spring Boot cualquiera") y ruta del ejecutable. La version PowerShell lo saca de
+`Get-CimInstance Win32_Process` / `Get-Process`. Sin PowerShell y sin dependencias de terceros, las
+opciones en Python puro son:
+
+- **`wmic process get CommandLine,ExecutablePath ...`** (via `subprocess`): funciona en Windows 10/11
+  tal como estan hoy, pero Microsoft lo viene marcando como obsoleto hace años y lo ha venido quitando
+  de instalaciones nuevas; no hay garantia de que siga estando en la laptop corporativa.
+- **`tasklist`**: siempre esta, pero no da la linea de comando completa, asi que la deteccion de
+  "es Kafka" / "es H2" / etc. se perderia (solo quedaria el nombre del proceso, p.ej. "java" a secas).
+- **Agregar `psutil`** (unica dependencia de terceros de todo el proyecto): es la forma robusta y
+  multiplataforma de conseguir esto, pero rompe el principio de "cero dependencias" que se eligio
+  justamente para minimizar lo que un antivirus/EDR corporativo podria objetar (un paquete nuevo de
+  PyPI es otra superficie a aprobar).
+
+No tome esta decision por mi cuenta porque cambia el principio de diseno de todo lo que falta migrar
+(Port, Doctor, y los chequeos de servicios). Ver la pregunta que le hice a la persona en el chat.
+
 ## Decisiones de diseno
 
 - **Mismo contrato JSON** que la version PowerShell (`ok`, `version`, `exitCode`, `command`,
   `nonInteractive`, `dryRun`, `durationMs`, `steps`, `data`, `error`, `log`) mas el `logInitError` que
   se agrego primero en la version PowerShell (ver CHANGELOG.md) y aqui desde el dia uno. Un agente que
   ya sabe hablarle a `dev-tool -Json` no tiene que aprender nada nuevo.
-- **Sin dependencias externas** (ver arriba).
-- **`dev-tool.ps1` y `lib/*.ps1` se quedan intactos** en esta rama: `dev-tool-ps.cmd` sigue
-  lanzando la version PowerShell completa para lo que todavia no esta en Python. `dev-tool.cmd` ahora
-  lanza Python. Cuando la migracion este completa, se decide si `lib/*.ps1` se borra o se deja como
-  referencia.
+- **Sin dependencias externas** (ver la decision pendiente arriba sobre `Port`/`Doctor`).
+- **Ni `.cmd` ni `.ps1` en el lanzamiento**: no quedo ningun `dev-tool.cmd`/`dev-tool-ps.cmd`. Se
+  corre con `python dev-tool.py ...` o, instalado (`pip install -e .`), con `dev-tool ...`.
+- **`dev-tool.ps1` y `lib/*.ps1` TODAVIA estan en el repo, a proposito, aunque ya no hay ningun
+  lanzador que los use.** No se borran mientras les falte reemplazo en Python (ahora mismo: Java/Maven,
+  servicios, Jira/Confluence, Port, Doctor — la mayor parte del CLI). Borrarlos ahora dejaria esos
+  comandos sin existir en ningun lado. Se van borrando area por area, a medida que cada una tenga su
+  equivalente en Python probado.
 - Cada modulo Python tiene un comentario que dice a que archivo `.ps1` corresponde, para poder
   comparar comportamiento linea por linea mientras se sigue portando.
 

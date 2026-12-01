@@ -1,5 +1,10 @@
 # dev-tool
 
+> **Esta rama (`migrate-python`) esta migrando el CLI de PowerShell a Python puro — ver
+> [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) para que esta portado, que falta y por que.** Mientras dura la
+> migracion, este README (y AGENTS.md) todavia describen la version PowerShell, que sigue intacta en
+> `dev-tool.ps1`/`lib/*.ps1` para los comandos que aun no tienen equivalente en `devtool/`.
+
 Herramienta de línea de comandos para preparar y operar un entorno de desarrollo Java en Windows desde un
 solo lugar:
 

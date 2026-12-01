@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from devtool import config as devconfig
 from devtool import help as devhelp
 from devtool import log as devlog
+from devtool import runtime
 from devtool import steps as devsteps
 from devtool import ui
 from devtool.errors import DevToolError, UsageError, get_error_hint
@@ -23,7 +24,7 @@ from devtool.parser import Invocation, is_option_token, resolve_invocation
 from devtool.registry import DEVTOOL_VERSION
 
 # Importa los modulos de comandos para que se registren (equivalente a lib/Loader.ps1).
-from devtool.commands import util_commands  # noqa: F401
+from devtool.commands import git_commands, util_commands  # noqa: F401
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -88,7 +89,15 @@ def _report_error(exc: Exception, context: Optional[str] = None) -> None:
     print("  {} {}".format(ui.get_icon("Error"), title))
     print("  " + line)
     print("  Detalle   : {}".format(msg))
-    hint = get_error_hint(msg)
+    failure = devsteps.last_failure
+    if failure:
+        print("  Comando   : {}  (exit {})".format(failure.command, failure.exit_code))
+        tail = [line for line in failure.output if line.strip()][-8:]
+        if tail:
+            print("  Salida    :")
+            for line in tail:
+                print("     | {}".format(line))
+    hint = get_error_hint(msg + " " + (" ".join(failure.output) if failure else ""))
     if hint:
         print("  {} Sugerencia: {}".format(ui.get_icon("Hint"), hint))
     if devlog.log_file:
@@ -105,6 +114,7 @@ def main(argv: List[str]) -> int:
     ui.initialize_ui(no_emoji=json_mode or _test_raw_switch(raw_args, "NoEmoji"))
     non_interactive = test_non_interactive_session(requested=json_mode or _test_raw_switch(raw_args, "NonInteractive"))
     result_file = _get_raw_value(raw_args, "ResultFile")
+    runtime.quiet = _test_raw_switch(raw_args, "Quiet")
 
     start = time.monotonic()
     exit_code = 0
@@ -131,6 +141,7 @@ def main(argv: List[str]) -> int:
         else:
             invocation = resolve_invocation(raw_args, pipeline_input=[])
             dry_run = bool(invocation.globals.get("DryRun"))
+            runtime.dry_run = dry_run
     except UsageError as exc:
         devlog.initialize_log("dev-tool " + " ".join(raw_args))
         exit_code = 2
@@ -217,9 +228,13 @@ def main(argv: List[str]) -> int:
             exit_code = 2 if is_usage else 1
             error_code = exc.code if isinstance(exc, DevToolError) else None
             _report_error(exc, current_step)
+            failure = devsteps.last_failure
             error_info = {
                 "kind": "usage" if is_usage else "error", "code": error_code, "message": msg, "step": current_step,
-                "hint": get_error_hint(msg), "failedCommand": None, "failedExit": None, "failedOutput": None,
+                "hint": get_error_hint(msg + " " + (" ".join(failure.output) if failure else "")),
+                "failedCommand": failure.command if failure else None,
+                "failedExit": failure.exit_code if failure else None,
+                "failedOutput": [line for line in failure.output if line.strip()][-15:] if failure else None,
             }
 
     elapsed = time.monotonic() - start
@@ -266,5 +281,10 @@ def _as_timedelta(seconds: float):
     return timedelta(seconds=seconds)
 
 
-if __name__ == "__main__":
+def run() -> None:
+    """Punto de entrada para el entry point `dev-tool` instalado por pip (ver pyproject.toml)."""
     sys.exit(main(sys.argv[1:]))
+
+
+if __name__ == "__main__":
+    run()

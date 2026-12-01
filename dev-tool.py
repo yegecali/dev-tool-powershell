@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""dev-tool (Python): punto de entrada, ver MIGRATION_PYTHON.md para el estado de la migracion."""
+"""dev-tool (Python): se puede correr directo (python dev-tool.py <Comando> ...) sin instalar nada,
+o instalar el paquete (pip install -e .) para tener el comando `dev-tool` en el PATH (ver
+pyproject.toml y MIGRATION_PYTHON.md)."""
 
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from devtool.cli import main  # noqa: E402
+from devtool.cli import run  # noqa: E402
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    run()

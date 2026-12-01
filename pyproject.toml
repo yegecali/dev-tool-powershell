@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dev-tool"
+version = "1.0.0"
+description = "Entorno de desarrollo Java/Maven, servicios locales, Jira/Confluence y utilidades (CLI)"
+requires-python = ">=3.8"
+# Sin dependencias de terceros, a proposito: ver MIGRATION_PYTHON.md.
+dependencies = []
+
+[project.scripts]
+dev-tool = "devtool.cli:run"
+
+[tool.setuptools]
+packages = ["devtool", "devtool.commands"]

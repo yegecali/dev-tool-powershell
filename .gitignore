@@ -15,3 +15,5 @@ dev-tool-*.zip
 # Version Python (migracion en curso, ver MIGRATION_PYTHON.md)
 __pycache__/
 *.pyc
+*.egg-info/
+.venv/
