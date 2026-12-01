@@ -282,6 +282,7 @@ if ($jsonMode -or $resultFile) {
         data           = (ConvertTo-PlainData $data)
         error          = $errorInfo
         log            = $script:LogFile
+        logInitError   = $script:LogInitError
     }
     $resultJson = ConvertTo-Json -InputObject $result -Depth 12 -Compress
     if ($resultFile) {

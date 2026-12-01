@@ -3,7 +3,7 @@
 # Sugerencias para errores conocidos (se busca en el mensaje y en la salida del comando que fallo).
 $script:ErrorHints = @(
     @{ Pattern = 'cookie|redirige al login|pagina de login|No autenticado'; Hint = 'La cookie de Atlassian vencio: copia tenant.session.token del navegador (F12 > Application > Cookies) y ejecuta: dev-tool Jira SetCookie -FromClipboard' }
-    @{ Pattern = 'administrador|Access.*denied|Acceso denegado|permiso de escritura|UnauthorizedAccess'; Hint = 'Evita el administrador: deja "scope": "User" y "certificates.userTruststore": "auto" en settings.json. Si de verdad hace falta, abre la terminal como administrador.' }
+    @{ Pattern = 'administrador|Access.*denied|Acceso denegado|permiso de escritura|UnauthorizedAccess'; Hint = 'Evita el administrador: deja "scope": "User" y "certificates.userTruststore": "auto" en settings.json. Si de verdad hace falta, abre la terminal como administrador. En una laptop corporativa, un "Acceso denegado" al lanzar dev-tool (antes de que haga nada) suele ser el antivirus/EDR (CrowdStrike, Defender, AppLocker) bloqueando el proceso o la escritura en %LOCALAPPDATA%\dev-tool; repórtalo a IT/seguridad con la hora exacta para que lo busquen en su consola (ahí, no en este log, queda el detalle de por qué bloqueó).' }
     @{ Pattern = 'puerto .* en uso|already in use|Address already|BindException'; Hint = 'Otro proceso usa el puerto. Revisa cual con: Get-NetTCPConnection -LocalPort <puerto> | Select OwningProcess' }
     @{ Pattern = 'jar de H2'; Hint = 'Descargalo con: dev-tool H2 Download' }
     @{ Pattern = 'keytool|JDK invalido|java\.exe|necesita Java|version de Java|javaVersion'; Hint = 'Revisa los JDK disponibles con: dev-tool Versions' }
@@ -49,6 +49,7 @@ function Write-ErrorReport {
     $hint = Get-ErrorHint ("$msg " + $(if ($f) { $f.Output -join ' ' }))
     if ($hint) { Write-Host "  $(Get-Icon 'Hint') Sugerencia: $hint" -ForegroundColor Cyan }
     if ($script:LogFile) { Write-Host "  $(Get-Icon 'Log') Log: $script:LogFile" -ForegroundColor DarkGray }
+    elseif ($script:LogInitError) { Write-Host "  $(Get-Icon 'Log') Log: no se pudo crear - $script:LogInitError" -ForegroundColor DarkGray }
     Write-Host "  $line" -ForegroundColor Red
 
     Add-LogLine "ERROR: $msg"

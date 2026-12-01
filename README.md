@@ -267,6 +267,14 @@ Se activa con `-NonInteractive`, `-Json`, `DEVTOOL_NONINTERACTIVE=1`, o solo cua
 ### 5.6 Log y permisos
 
 - **Log:** `%LOCALAPPDATA%\dev-tool\logs\<fecha>.log`. Se conserva 14 días; `dev-tool Logs` muestra el de hoy.
+  Si esa carpeta no se puede crear o escribir (permisos, antivirus/EDR corporativo), dev-tool intenta
+  `%TEMP%\dev-tool\logs` como respaldo; si tampoco funciona, el resultado `-Json`/`-ResultFile` trae el motivo en
+  `logInitError` en vez de quedarse en silencio.
+- **`dev-tool.cmd`** deja además `%LOCALAPPDATA%\dev-tool\logs\launch.log` con la hora de cada intento de
+  lanzamiento y el exit code, escrito solo con comandos internos de `cmd.exe` (sin abrir otro proceso). Si un
+  antivirus/EDR corporativo (CrowdStrike, Defender, AppLocker…) bloquea el lanzamiento de `powershell`/`pwsh` antes
+  de que dev-tool pueda escribir nada, esta línea sigue quedando y sirve para cruzar la hora con el Visor de
+  eventos de Windows o la consola de seguridad de la empresa.
 - **Sin administrador:**
   - variables y PATH del usuario (`"scope": "User"`);
   - truststore de usuario para JDKs protegidos;
