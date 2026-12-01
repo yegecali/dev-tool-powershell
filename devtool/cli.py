@@ -24,7 +24,7 @@ from devtool.parser import Invocation, is_option_token, resolve_invocation
 from devtool.registry import DEVTOOL_VERSION
 
 # Importa los modulos de comandos para que se registren (equivalente a lib/Loader.ps1).
-from devtool.commands import git_commands, util_commands  # noqa: F401
+from devtool.commands import git_commands, port_commands, util_commands  # noqa: F401
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -115,6 +115,7 @@ def main(argv: List[str]) -> int:
     non_interactive = test_non_interactive_session(requested=json_mode or _test_raw_switch(raw_args, "NonInteractive"))
     result_file = _get_raw_value(raw_args, "ResultFile")
     runtime.quiet = _test_raw_switch(raw_args, "Quiet")
+    runtime.non_interactive = non_interactive
 
     start = time.monotonic()
     exit_code = 0

@@ -3,3 +3,4 @@ PowerShell). cli.py las fija una vez resuelta la invocacion; los modulos de coma
 
 dry_run = False
 quiet = False
+non_interactive = False

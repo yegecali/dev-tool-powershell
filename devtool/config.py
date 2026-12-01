@@ -55,3 +55,15 @@ def split_list_argument(values: List[str]) -> List[str]:
             if part:
                 out.append(part)
     return out
+
+
+def to_port_list(values: List[str]) -> List[int]:
+    ports = []
+    for item in split_list_argument(values):
+        for part in item.split():
+            if not part:
+                continue
+            if not part.isdigit() or not (1 <= int(part) <= 65535):
+                raise UsageError("Puerto invalido: '{}' (1-65535).".format(part))
+            ports.append(int(part))
+    return ports

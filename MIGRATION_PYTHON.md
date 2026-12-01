@@ -51,11 +51,12 @@ bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migr
 | Ejecucion de comandos externos (ocultar secretos, `last_failure` para `error.failedCommand/failedOutput`) | OK | `devtool/process_run.py` |
 | `Git` completo (File/Commit/ChangesSince) | OK, probado contra este mismo repo | `devtool/commands/git_commands.py`, `devtool/git_repo.py` |
 | Entry point instalable (`pip install -e .` → comando `dev-tool`), sin `.cmd` ni `.ps1` | OK | `pyproject.toml`, `dev-tool.py` |
+| `Port` (Who/List/Kill), con `tasklist`/`netstat` en vez de `wmic`/PowerShell (ver mas abajo) | OK, probado con mocks (netstat/tasklist no existen en este contenedor Linux) | `devtool/ports.py`, `devtool/commands/port_commands.py` |
 
 ## Que falta (en este orden, segun lo que probablemente mas se usa)
 
-- **`Port`** (Who/List/Kill) y **`Doctor`/`Config Validate`**: ver la nota de diseno sobre `wmic` vs
-  una dependencia como `psutil` mas abajo — es la primera decision que hay que tomar antes de seguir.
+- **`Doctor`/`Config Validate`**: diagnostico; `Doctor` revisa servicios asi que hereda la misma
+  limitacion de `tasklist` que `Port`.
 - **Java/Maven** (`Versions`, `Env`, `Certs`, `M2Settings`, `Profile`): necesita `winreg` para
   detectar JDKs instalados, `certutil`/keystore de Java para certificados, y tocar PATH/variables de
   usuario. Esto es Windows-especifico: como este contenedor es Linux, no se puede probar de verdad
@@ -68,26 +69,15 @@ bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migr
   `Comando Accion` explicitos y `-NonInteractive`/`-Json`, que es exactamente lo que este CLI resuelve
   primero. Si hace falta un menu para uso humano, se agrega despues.
 
-## Decision pendiente: `wmic`/`tasklist` vs una dependencia (`psutil`)
+## Decision tomada: `tasklist`, no `wmic` ni `psutil`
 
-`Port Who`/`Port Kill`/`Port List` (y `Doctor`, que revisa servicios) necesitan, para cada PID que
-escucha en un puerto: nombre del proceso, **linea de comando completa** (para distinguir "es Kafka"
-de "es H2" de "es un Spring Boot cualquiera") y ruta del ejecutable. La version PowerShell lo saca de
-`Get-CimInstance Win32_Process` / `Get-Process`. Sin PowerShell y sin dependencias de terceros, las
-opciones en Python puro son:
-
-- **`wmic process get CommandLine,ExecutablePath ...`** (via `subprocess`): funciona en Windows 10/11
-  tal como estan hoy, pero Microsoft lo viene marcando como obsoleto hace años y lo ha venido quitando
-  de instalaciones nuevas; no hay garantia de que siga estando en la laptop corporativa.
-- **`tasklist`**: siempre esta, pero no da la linea de comando completa, asi que la deteccion de
-  "es Kafka" / "es H2" / etc. se perderia (solo quedaria el nombre del proceso, p.ej. "java" a secas).
-- **Agregar `psutil`** (unica dependencia de terceros de todo el proyecto): es la forma robusta y
-  multiplataforma de conseguir esto, pero rompe el principio de "cero dependencias" que se eligio
-  justamente para minimizar lo que un antivirus/EDR corporativo podria objetar (un paquete nuevo de
-  PyPI es otra superficie a aprobar).
-
-No tome esta decision por mi cuenta porque cambia el principio de diseno de todo lo que falta migrar
-(Port, Doctor, y los chequeos de servicios). Ver la pregunta que le hice a la persona en el chat.
+Para `Port Who`/`Port Kill`/`Port List` (y mas adelante `Doctor`) se eligio **`tasklist`** (siempre
+esta en Windows, cero dependencias) en vez de `wmic` (en vias de desaparecer) o agregar `psutil`
+(unica dependencia de terceros posible). Costo aceptado a proposito: `tasklist` no da la linea de
+comando completa del proceso, asi que se perdio la deteccion de "es Kafka"/"es H2"/"es Spring Boot"
+basada en el classpath, la ruta del ejecutable y la hora de inicio — `Port Who`/`List` ahora solo
+muestran PID, nombre del proceso y, para unos pocos (`redis-server`, `memurai`), el nombre de la app.
+Ver `devtool/ports.py` para el detalle exacto de que se perdio y por que.
 
 ## Decisiones de diseno
 
@@ -109,6 +99,10 @@ No tome esta decision por mi cuenta porque cambia el principio de diseno de todo
 ## Limitacion de esta sesion
 
 Este trabajo se hizo en un contenedor Linux: todo lo que no toca Windows (parser, help, logging,
-errores, JSON, `Util` entero) esta probado de verdad en este sesion (casos de exito, de error, codigos
-de salida, el fallback de log). Lo que si depende de Windows (registro, certificados, PATH, servicios)
-no se puede probar aqui y queda sin verificar hasta que alguien lo corra en una maquina Windows real.
+errores, JSON, `Util` entero, `Git` contra este mismo repositorio) esta probado de verdad en esta
+sesion (casos de exito, de error, codigos de salida, el fallback de log). `Port` se probo solo con
+mocks de `netstat`/`tasklist` (no existen en Linux), asi que la logica (puertos libres/ocupados,
+procesos protegidos, `-Force` en modo no interactivo) esta verificada, pero el parseo real de la
+salida de `netstat -ano`/`tasklist /fo csv` en Windows **no**. Lo que si depende de Windows
+(registro, certificados, PATH, servicios) no se puede probar aqui y queda sin verificar hasta que
+alguien lo corra en una maquina Windows real.
