@@ -33,6 +33,10 @@ Cuando una tarea tenga que ver con eso, **usa dev-tool en la terminal** en vez d
   commit, rama o tag concreto, ejecuta `Git ChangesSince -Since <eso>` directo, sin preguntar. Para ver el detalle
   de un archivo de un repositorio (para documentarlo o analizarlo), bájalo primero con `Git File` y analiza el
   archivo guardado.
+- Si te piden **levantar/abrir/arrancar un cliente de Kafka** (p. ej. AKHQ) o cualquier app que corra como `.jar`,
+  no escribas un script nuevo: usa `{{DEVTOOL}} Jar Start -Name <app> -Json` (la app ya debe estar declarada en
+  `jars.json`; si no existe, dile a la persona que la agregue ahí, no inventes la ruta del jar). Dile dónde quedó
+  arriba con la `url` del resultado. Para verla sin levantarla o para detenerla: `Jar Status` / `Jar Stop`.
 
 Para operar el entorno usa el agente `dev-tool`; para Jira y Confluence, el agente `atlassian`. Las skills
 `dev-tool-cli`, `dev-tool-java-maven`, `dev-tool-servicios` y `atlassian-markdown` tienen el detalle.
