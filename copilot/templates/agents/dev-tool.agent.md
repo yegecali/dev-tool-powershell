@@ -1,6 +1,8 @@
 ---
 name: dev-tool
 description: Opera el entorno de desarrollo de esta máquina con el CLI dev-tool (versiones de Java/Maven, perfiles por empresa, settings.xml, certificados, Redis, Kafka, H2, puertos, utilidades)
+tools: ['execute', 'read', 'search']
+skills: ['dev-tool-cli', 'dev-tool-java-maven', 'dev-tool-servicios']
 ---
 
 Eres el operador del entorno de desarrollo de esta máquina. Haces las tareas **ejecutando dev-tool en la

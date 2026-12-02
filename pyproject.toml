@@ -20,4 +20,7 @@ packages = [
 ]
 
 [tool.pytest.ini_options]
-markers = ["slow: arranca un servicio real (Kafka) y tarda mas de lo normal"]
+markers = [
+    "slow: arranca un servicio real (Kafka) y tarda mas de lo normal",
+    "integration: depende del entorno real de esta maquina (JDKs/Mavens instalados, binarios de servicios, config real) - no corre en CI",
+]

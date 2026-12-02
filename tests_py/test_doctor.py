@@ -1,6 +1,10 @@
 """Doctor: probado contra el estado real de esta maquina (settings.json/profiles.json/jira.json
 reales, JDK/Maven instalados). Equivalente conceptual a Common/Environment.Tests.ps1 para Doctor."""
+import pytest
+
 from tests_py.conftest import run_cli_json
+
+pytestmark = pytest.mark.integration  # Doctor revisa JDK/Maven/servicios/config reales de esta maquina
 
 
 def test_doctor_real_machine_returns_summary_and_checks():

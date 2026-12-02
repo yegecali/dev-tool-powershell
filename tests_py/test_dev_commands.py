@@ -1,8 +1,11 @@
 """Install/Uninstall (solo -DryRun: nunca se toca el PATH real del usuario desde un test), Logs,
 Dev Test/Lint. Equivalente conceptual a partes de Cli.Tests.ps1/Common.Tests.ps1."""
+import pytest
+
 from tests_py.conftest import run_cli_json
 
 
+@pytest.mark.integration  # asume que esta maquina ya tiene dev-tool en el PATH del usuario
 def test_install_dry_run_does_not_change_real_path():
     result, data = run_cli_json("Install", "-DryRun")
     assert result.returncode == 0

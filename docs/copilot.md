@@ -57,6 +57,15 @@ dev-tool Copilot Uninstall -Path C:\repos\mi-servicio            # quitar lo que
   `.github/agents/`, `.github/prompts/`, `.github/skills/`, `.github/instructions/dev-tool.instructions.md` y
   `.github/dev-tool-copilot.json` a tu `.git/info/exclude` para que queden solo en tu máquina.
 
+> **Nota sobre los prompts (`prompts/*.prompt.md`):** corren en el "Local" chat de VS Code, que la propia
+> documentación de VS Code marca como deprecado (eliminación anunciada para febrero de 2027), y recomienda
+> migrar los prompts a *skills* para el harness nuevo ("Copilot"). Hoy funcionan sin problema con las
+> versiones recientes de VS Code/IntelliJ; cuando ese cambio se concrete, los prompts de dev-tool van a
+> necesitar convertirse en skills (los agentes `.agent.md` y las instrucciones `.instructions.md` no están
+> afectados). Ver [prompt files](https://code.visualstudio.com/docs/copilot/customization/prompt-files) y
+> [agent skills](https://code.visualstudio.com/docs/agent-customization/agent-skills) en la documentación de
+> VS Code.
+
 ## VS Code
 
 1. Extensiones **GitHub Copilot** y **GitHub Copilot Chat**, con sesión iniciada.

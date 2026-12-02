@@ -29,17 +29,26 @@ jobs:
       - name: Instalar pytest
         run: python -m pip install pytest --quiet
 
-      - name: Ejecutar tests
+      - name: Ejecutar tests unitarios
+        # Excluye "integration": ese subconjunto necesita JDKs/Mavens instalados, binarios de
+        # Redis/Kafka/H2 en C:\binarios y config real de esta estacion de trabajo (ver
+        # MIGRATION_PYTHON.md, seccion "Unitarios vs integracion") - no existen en este runner.
+        # Localmente, sin -m, `dev-tool Dev Test` o `pytest tests_py/` siguen corriendo todo.
         run: |
           $junit = Join-Path $env:RUNNER_TEMP 'junit.xml'
-          python dev-tool.py Dev Test -OutFile $junit -ResultFile "$env:RUNNER_TEMP\dev-test.json"
+          python -m pytest tests_py/ -m "not integration" --junitxml $junit
           $code = $LASTEXITCODE
-          if (Test-Path "$env:RUNNER_TEMP\dev-test.json") {
-            $r = Get-Content "$env:RUNNER_TEMP\dev-test.json" -Raw | ConvertFrom-Json
-            $s = $r.data
-            $md = @("### pytest", '', "| Total | OK | Fallidos |", '|---|---|---|',
-                    "| $($s.total) | $($s.passed) | $($s.failed) |")
-            foreach ($f in @($s.failures)) { if ($f) { $md += "- :x: **$($f.test)**: $($f.message)" } }
+          if (Test-Path $junit) {
+            [xml]$x = Get-Content $junit -Raw
+            $ts = $x.testsuites.testsuite
+            $total = [int]$ts.tests
+            $failed = [int]$ts.failures + [int]$ts.errors
+            $skipped = [int]$ts.skipped
+            $md = @("### pytest (unitarios)", '', "| Total | OK | Fallidos | Omitidos |", '|---|---|---|---|',
+                    "| $total | $($total - $failed - $skipped) | $failed | $skipped |")
+            foreach ($tc in $ts.testcase) {
+              if ($tc.failure) { $md += "- :x: **$($tc.name)**: $($tc.failure.message)" }
+            }
             Add-Content $env:GITHUB_STEP_SUMMARY ($md -join "`n")
           }
           exit $code

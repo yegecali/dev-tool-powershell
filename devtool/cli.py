@@ -1,9 +1,4 @@
-"""Punto de entrada de dev-tool (Python). Equivalente a dev-tool.ps1.
-
-Estado de la migracion: solo el nucleo (registro, parser, ayuda, log, errores) y el comando `Util`
-estan migrados. Ver MIGRATION_PYTHON.md para lo que falta (Java/Maven, servicios, Jira/Confluence,
-Git, Doctor...). Los comandos aun no migrados simplemente no existen todavia en este CLI.
-"""
+"""Punto de entrada de dev-tool (Python). Migracion completa desde PowerShell: ver MIGRATION_PYTHON.md."""
 
 import json
 import os

@@ -47,3 +47,14 @@ def run_cli_json(*args, cwd=None):
     last_line = result.stdout.strip().splitlines()[-1] if result.stdout.strip() else ""
     data = json.loads(last_line)
     return result, data
+
+
+def skip_if_missing(data, key, reason):
+    """Skip the current test (instead of failing) when a dict value that marks a real local
+    resource as present/available is falsy -- e.g. {"binaryExists": false}, {"homeExists": false},
+    or an empty "configured" list. Lets @pytest.mark.integration tests degrade to "skipped" on a
+    machine without the real binaries/JDKs/services this repo's config points to, instead of
+    failing, while still failing loudly on a genuine regression on a machine that DOES have them."""
+    value = data.get(key)
+    if not value:
+        pytest.skip(reason)

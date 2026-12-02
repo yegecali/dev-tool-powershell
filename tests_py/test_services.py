@@ -14,7 +14,9 @@ import socket
 
 import pytest
 
-from tests_py.conftest import run_cli_json
+from tests_py.conftest import run_cli_json, skip_if_missing
+
+pytestmark = pytest.mark.integration  # necesita Redis/Kafka/H2 reales instalados en esta maquina
 
 
 def _kafka_log_dir_failed() -> bool:
@@ -40,9 +42,11 @@ class TestRedis:
     def test_status_shape(self):
         _, data = run_cli_json("Redis", "Status")
         assert set(data["data"].keys()) >= {"running", "host", "port", "ping", "binary", "binaryExists", "service"}
-        assert data["data"]["binaryExists"] is True
+        skip_if_missing(data["data"], "binaryExists", "redis-server no esta en C:\\binarios en esta maquina")
 
     def test_start_stop_real(self):
+        _, status = run_cli_json("Redis", "Status")
+        skip_if_missing(status["data"], "binaryExists", "redis-server no esta en C:\\binarios en esta maquina")
         try:
             _, started = run_cli_json("Redis", "Start")
             assert started["ok"] is True, started
@@ -65,10 +69,12 @@ class TestKafka:
     def test_status_shape(self):
         _, data = run_cli_json("Kafka", "Status")
         assert set(data["data"].keys()) >= {"running", "bootstrap", "mode", "home", "homeExists", "serverConfig", "service"}
-        assert data["data"]["homeExists"] is True
+        skip_if_missing(data["data"], "homeExists", "Kafka no esta en C:\\binarios en esta maquina")
 
     @pytest.mark.slow
     def test_start_create_produce_consume_stop_real(self):
+        _, status = run_cli_json("Kafka", "Status")
+        skip_if_missing(status["data"], "homeExists", "Kafka no esta en C:\\binarios en esta maquina")
         # Puede fallar de forma intermitente por un problema de Kafka-en-Windows ajeno a devtool: el
         # LogCleaner intenta renombrar/borrar segmentos de "__consumer_offsets" mientras Windows todavia
         # tiene el archivo abierto (bloqueo NTFS), lo que tira el log dir como "failed" y apaga el broker
@@ -110,6 +116,9 @@ class TestH2:
         assert data["data"]["java"] is not None
 
     def test_start_query_stop_real(self):
+        _, status = run_cli_json("H2", "Status")
+        if not status["data"]["jar"] or not status["data"]["java"]:
+            pytest.skip("H2 jar o Java no estan configurados/presentes en esta maquina")
         try:
             _, started = run_cli_json("H2", "Start")
             assert started["ok"] is True, started
@@ -137,6 +146,28 @@ class TestH2:
         _, data = run_cli_json("H2", "Query", "-Database", "demo", "-Sql", "DELETE FROM cliente", "-DryRun")
         assert data["ok"] is True
         assert data["data"] is None
+
+    def test_query_dry_run_blocks_with_clause_write(self):
+        # "WITH x AS (...) INSERT ..." modifica datos aunque empiece con WITH (ver MIGRATION_PYTHON.md /
+        # devtool/services/h2.py): -DryRun no debe dejarlo pasar solo por el prefijo.
+        sql = "WITH x AS (SELECT 1) INSERT INTO cliente SELECT * FROM x"
+        _, data = run_cli_json("H2", "Query", "-Database", "demo", "-Sql", sql, "-DryRun")
+        assert data["ok"] is True
+        assert data["data"] is None
+
+    def test_query_dry_run_allows_plain_with_select(self):
+        _, status = run_cli_json("H2", "Status")
+        if not status["data"]["jar"] or not status["data"]["java"]:
+            pytest.skip("H2 jar o Java no estan configurados/presentes en esta maquina")
+        try:
+            _, started = run_cli_json("H2", "Start")
+            assert started["ok"] is True, started
+            sql = "WITH x AS (SELECT 1 AS Y) SELECT * FROM x"
+            _, data = run_cli_json("H2", "Query", "-Database", "demo", "-Sql", sql, "-DryRun")
+            assert data["ok"] is True
+            assert data["data"] is not None
+        finally:
+            run_cli_json("H2", "Stop")
 
 
 class TestJars:

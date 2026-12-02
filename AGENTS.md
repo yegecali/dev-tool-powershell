@@ -43,7 +43,7 @@ ataque — ver [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md).
 - Texto libre que puede tener comas (`-Message`, `-Summary`): un valor por invocación, o un archivo con
   **un valor por línea**: `-MessageFile <archivo>`, `-SummaryFile <archivo>`.
 - Un parámetro desconocido, un tipo inválido o un valor fuera de la lista permitida es un **error de uso (exit 2)
-  con JSON**. Se valida contra el registro de comandos (`devtool/registry.py`), no por argparse/sys.argv suelto.
+  con JSON**. Se valida contra el registro de comandos (`devtool/core/registry.py`), no por argparse/sys.argv suelto.
 
 ## 3. Opciones globales
 
@@ -237,8 +237,8 @@ Todas aceptan `-Text "x"` (o pipeline) o `-InputFile <archivo>`, `-OutFile <arch
 | `Install` / `Uninstall` | write | PATH del usuario |
 | `Copilot Install [-Path <proyecto>] [-Only instructions,agents,prompts,skills] [-Force]` | write | Copia a `<proyecto>\.github` instrucciones, agentes, prompts y skills de Copilot para usar dev-tool (no copia scripts). No pisa archivos existentes ni modificados sin `-Force` → `{project, devtool, files[{kind,file,status}]}` |
 | `Copilot Status [-Path <proyecto>]` / `Copilot Uninstall [-Path <proyecto>] [-Force]` | read / write | Estado por archivo / quita lo que instaló (conserva lo modificado salvo `-Force`) |
-| `Dev Test [-Filter texto] [-OutFile junit.xml] [-Detailed]` | read | `{total, passed, failed, failures[]}` (Pester 5+) |
-| `Dev Lint [-Path ruta]` | read | `{files, errors, warnings, issues[]}` (PSScriptAnalyzer) |
+| `Dev Test [-Filter texto] [-OutFile junit.xml] [-Detailed]` | read | `{total, passed, failed, failures[]}` (pytest sobre `tests_py/`) |
+| `Dev Lint [-Path ruta]` | read | `{files, errors, warnings, issues[]}` (pyflakes si esta instalado; si no, solo sintaxis con `ast.parse`) |
 
 ## 7. Flujos típicos
 

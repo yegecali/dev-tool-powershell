@@ -343,7 +343,10 @@ def invoke_h2_sql(cfg: H2Config, database: Optional[str], sql: str):
         raise Exception("Falta la consulta (-Sql).")
     db = get_h2_database(cfg, database)
     ui.write_log("[{}] {}".format(db.name, sql), "Step")
-    if runtime.dry_run and not re.match(r"^\s*(SELECT|SHOW|EXPLAIN|WITH)\b", sql, re.IGNORECASE):
+    # "WITH" no es por si solo de solo-lectura: "WITH x AS (...) INSERT/UPDATE/DELETE ..." modifica
+    # datos, asi que no basta con mirar la primera palabra para esa forma.
+    is_write_with = re.match(r"^\s*WITH\b", sql, re.IGNORECASE) and re.search(r"\b(INSERT|UPDATE|DELETE|MERGE)\b", sql, re.IGNORECASE)
+    if runtime.dry_run and (is_write_with or not re.match(r"^\s*(SELECT|SHOW|EXPLAIN|WITH)\b", sql, re.IGNORECASE)):
         ui.write_log("[DRY-RUN] La sentencia modifica datos: no se ejecuta.")
         return None
     out = invoke_h2_tool(cfg, "org.h2.tools.Shell", _get_h2_connection_args(cfg, db) + ["-sql", sql])

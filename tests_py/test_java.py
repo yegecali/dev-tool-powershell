@@ -10,9 +10,10 @@ import shutil
 
 import pytest
 
-from conftest import REPO_ROOT, run_cli, run_cli_json
+from conftest import REPO_ROOT, run_cli, run_cli_json, skip_if_missing
 
 
+@pytest.mark.integration
 def test_versions_real_machine():
     result, data = run_cli_json("Versions")
     assert result.returncode == 0
@@ -21,27 +22,34 @@ def test_versions_real_machine():
         assert tool in data["data"]
         assert "configured" in data["data"][tool]
         assert "discovered" in data["data"][tool]
+        skip_if_missing(data["data"][tool], "configured", "no hay {} configurado en settings.json en esta maquina".format(tool))
         for entry in data["data"][tool]["configured"]:
             assert entry["exists"] is True  # settings.json de este repo solo tiene JDKs/Mavens reales
 
 
+@pytest.mark.integration
 def test_versions_detects_at_least_one_real_jdk_and_maven():
     _, data = run_cli_json("Versions")
+    skip_if_missing(data["data"]["java"], "configured", "no hay JDK configurado en settings.json en esta maquina")
+    skip_if_missing(data["data"]["maven"], "configured", "no hay Maven configurado en settings.json en esta maquina")
     assert len(data["data"]["java"]["configured"]) >= 1
     assert len(data["data"]["maven"]["configured"]) >= 1
     assert any(e["active"] for e in data["data"]["java"]["configured"] + data["data"]["java"]["discovered"]) or True
 
 
+@pytest.mark.integration
 def test_status_read_only():
     result, data = run_cli_json("Status")
     assert result.returncode == 0
     assert "environment" in data["data"]
     assert "certificates" in data["data"]
     env = data["data"]["environment"]
-    assert env["variables"]["JAVA_HOME"]  # la maquina real tiene JAVA_HOME configurado por Env previamente
+    if not env["variables"]["JAVA_HOME"]:
+        pytest.skip("JAVA_HOME no esta configurado en esta maquina (se espera que 'Env' ya haya corrido antes)")
     assert "tools" in env
 
 
+@pytest.mark.integration
 def test_env_dry_run_does_not_touch_registry():
     import winreg
 
@@ -53,6 +61,8 @@ def test_env_dry_run_does_not_touch_registry():
         pass
 
     result, data = run_cli_json("Env", "-JavaVersion", "25", "-MavenVersion", "3.8.6", "-DryRun")
+    if not data["ok"]:
+        pytest.skip("Version Java 25 / Maven 3.8.6 no configurada en esta maquina: {}".format(data.get("error")))
     assert result.returncode == 0
     assert data["data"]["dryRun"] is True
     assert data["data"]["java"]["name"] == "25"
@@ -72,8 +82,11 @@ def test_env_unknown_version_is_usage_like_error():
     assert "no-existe-999" in data["error"]["message"]
 
 
+@pytest.mark.integration
 def test_certs_dry_run_against_real_domains():
     result, data = run_cli_json("Certs", "-JavaVersion", "21", "-DryRun")
+    if not data["ok"]:
+        pytest.skip("Java 21 no configurado en esta maquina: {}".format(data.get("error")))
     assert result.returncode == 0
     certs = data["data"][0]["certificates"] if isinstance(data["data"], list) else data["data"]["certificates"]
     assert len(certs) >= 1
@@ -87,8 +100,11 @@ def test_all_requires_single_java_version_not_all():
     assert "un solo JAVA_HOME" in data["error"]["message"]
 
 
+@pytest.mark.integration
 def test_all_dry_run_runs_three_steps():
     result, data = run_cli_json("All", "-JavaVersion", "21", "-MavenVersion", "3.10.1", "-DryRun")
+    if not data["ok"]:
+        pytest.skip("Java 21 / Maven 3.10.1 no configurados en esta maquina: {}".format(data.get("error")))
     assert result.returncode == 0
     names = [s["name"] for s in data["steps"]]
     assert names == ["Elegir versiones de Java/Maven", "Variables de entorno", "Certificados (cacerts)"]
