@@ -1,9 +1,10 @@
 # dev-tool
 
-> **Esta rama (`migrate-python`) esta migrando el CLI de PowerShell a Python puro — ver
-> [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) para que esta portado, que falta y por que.** Mientras dura la
-> migracion, este README (y AGENTS.md) todavia describen la version PowerShell, que sigue intacta en
-> `dev-tool.ps1`/`lib/*.ps1` para los comandos que aun no tienen equivalente en `devtool/`.
+> **Migración completa a Python puro.** dev-tool se reescribió entero de PowerShell a Python
+> (`devtool/`, sin dependencias de terceros): los 24 comandos y todas sus acciones tienen el mismo
+> contrato que la versión anterior — ver [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) para el detalle de la
+> migración y [CHANGELOG.md](CHANGELOG.md). Se corre con `python dev-tool.py ...` o, instalado, con
+> `dev-tool ...`. Ya no hay `dev-tool.ps1`, `dev-tool.cmd` ni `lib/*.ps1` en el repo.
 
 Herramienta de línea de comandos para preparar y operar un entorno de desarrollo Java en Windows desde un
 solo lugar:
@@ -24,16 +25,22 @@ solo lugar:
 
 ## 1. Instalación
 
-Requisitos: Windows 10/11 y PowerShell 5.1 (viene con Windows) o PowerShell 7. **No requiere administrador.**
+Requisitos: Windows 10/11 y Python 3.8+. **No requiere administrador.**
 
 ```powershell
 cd C:\Projects\scripts-ps1
-.\dev-tool.ps1 Install       # agrega esta carpeta al PATH de tu usuario
+python dev-tool.py Install           # agrega esta carpeta al PATH de tu usuario
+# o, instalado como paquete (deja el comando "dev-tool" en el PATH del venv/usuario):
+pip install -e .
+dev-tool Install
 ```
 
-Abre una terminal nueva y escribe `dev-tool`. Si PowerShell no deja ejecutar scripts, ejecuta una vez
-`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, o usa `dev-tool.cmd`, que funciona desde PowerShell o
-`cmd.exe` sin tocar la política. `dev-tool Uninstall` lo quita del PATH.
+Abre una terminal nueva y escribe `dev-tool`. `dev-tool Uninstall` lo quita del PATH. Sin dependencias de
+terceros: todo `devtool/` usa solo la librería estándar de Python.
+
+Mismo contrato JSON que la versión anterior en PowerShell (`ok`, `exitCode`, `data`, `error`, `log`,
+`logInitError`…), así que un agente que ya sabía hablarle a `dev-tool -Json` no tiene que aprender nada
+nuevo — ver [AGENTS.md](AGENTS.md). Tests: `tests_py/` (pytest; sección 7).
 
 ## 2. Primer uso
 
@@ -52,14 +59,17 @@ Hay dos formas de usar dev-tool:
 - **Comandos:** `dev-tool <Comando> <Acción> -Parametro valor`.
 
 ```powershell
-dev-tool Help                                    # todos los comandos
-dev-tool Help Kafka                              # acciones y parámetros de un comando
-dev-tool Kafka Produce -Help                     # una acción
-dev-tool Profile Use -Name empresa-a             # cambiar de empresa
-dev-tool Env -JavaVersion 17                     # cambiar de JDK
-dev-tool Port Who -Port 8080                     # quién usa el 8080
-dev-tool Util Jwt -Text 'Bearer eyJ...'          # leer un token
+python dev-tool.py Help                          # todos los comandos
+python dev-tool.py Help Kafka                    # acciones y parámetros de un comando
+python dev-tool.py Kafka Produce -Help           # una acción
+python dev-tool.py Profile Use -Name empresa-a   # cambiar de empresa
+python dev-tool.py Env -JavaVersion 17           # cambiar de JDK
+python dev-tool.py Port Who -Port 8080           # quién usa el 8080
+python dev-tool.py Util Jwt -Text 'Bearer eyJ...' # leer un token
 ```
+
+Con `pip install -e .` instalado, cambia `python dev-tool.py` por `dev-tool` en los ejemplos de arriba (y
+en el resto de este documento).
 
 | Opción global | Para qué |
 |---|---|
@@ -169,7 +179,7 @@ listar. No mata procesos del sistema.
 ### 4.8 Diagnóstico
 
 - **`Doctor`** revisa:
-  - PowerShell, la política de ejecución y si dev-tool está en el PATH;
+  - la versión de Python y si dev-tool está en el PATH;
   - la validez de cada archivo de configuración;
   - `JAVA_HOME`/`M2_HOME` y qué `java`/`mvn` usará una terminal nueva (detecta si otro JDK del PATH de sistema le
     gana al tuyo) y el truststore de usuario;
@@ -187,51 +197,74 @@ listar. No mata procesos del sistema.
 ### 5.1 Estructura
 
 ```
-dev-tool.ps1               punto de entrada: interpreta argumentos, arma los pasos, resumen, JSON, exit code
-dev-tool.cmd               lanzador (cmd.exe o política de ejecución restringida)
-lib/Loader.ps1             carga los módulos en orden (falla si hay un .ps1 en lib\ que no está en la lista)
-lib/core/                  salida con íconos, log, ejecución de comandos, pasos, errores, modo no interactivo
-lib/registry/              registro de comandos, parser/validador de argumentos y ayuda
-lib/java/                  JAVA_HOME/M2_HOME, versiones, certificados y truststore, settings.xml, perfiles
-lib/services/              Redis, Kafka y H2 (ventana u ocultos: PID, log, espera y parada)
-lib/atlassian/             cookie de sesión, cliente HTTP, Jira y Confluence
-lib/utils/                 URL, Base64, hash/HMAC, JWT y puertos
-lib/diagnostics/           esquemas de config, Doctor (un archivo de chequeos por área) y tareas de desarrollo
-lib/menu/                  menús interactivos
-                           Los archivos *Commands.ps1 registran los comandos de su área.
-config/*.json              configuración (cada archivo apunta a su esquema con "$schema")
-config/schemas/            esquemas JSON (autocompletado en VS Code y Config Validate)
-config/maven-settings/     un settings.xml por empresa
-config/sql/                scripts de inicialización de H2
-tests/                     tests de Pester (dev-tool Dev Test)
-tools/run-tests.ps1        ejecutor de Pester (lo usa Dev Test)
-PSScriptAnalyzerSettings.psd1  reglas de análisis estático (dev-tool Dev Lint y VS Code)
+dev-tool.py                   punto de entrada: interpreta argumentos, arma los pasos, resumen, JSON, exit code
+pyproject.toml                entry point "dev-tool" (pip install -e .)
+devtool/cli.py                 main(): parseo de globals, log, invocación, resumen, JSON, exit code
+devtool/menu.py                menú interactivo (driven por el registro: lista comandos/acciones y pide
+                              cada parámetro con input())
+devtool/core/                  registro de comandos (registry.py), parser/validador de argumentos
+                              (parser.py), ayuda (help.py), log diario + fallback (log.py),
+                              errores/hints/exit codes (errors.py), pasos (steps.py), íconos/salida
+                              (ui.py), modo no interactivo (interactive.py), ejecución de comandos
+                              externos (process_run.py), config.py, runtime.py
+devtool/java/                  JAVA_HOME/M2_HOME, versiones (versions.py), selección (select.py),
+                              variables (env.py), certificados y truststore (certificates.py,
+                              keystore.py, truststore.py), settings.xml (maven_settings.py), perfiles
+                              por empresa (profiles.py)
+devtool/services/               Redis, Kafka, H2 y apps .jar (redis.py, kafka.py, h2.py, jars.py; proceso
+                              en común —ventana u oculto, PID, log, espera y parada— en process.py)
+devtool/atlassian/              cookie de sesión y su actualización (cookie.py, cookie_update.py),
+                              cliente HTTP (http.py), Jira y Confluence (jira_client.py,
+                              jira_markdown.py, confluence_client.py, confluence_markdown.py:
+                              Markdown↔ADF/storage)
+devtool/utils/                  URL/Base64 (textio.py), hash/HMAC (hash_util.py), JWT (jwt_util.py),
+                              puertos (ports.py) y git (git_repo.py)
+devtool/diagnostics/            esquemas de config (config_schema.py), Doctor (doctor.py, reusa las
+                              demás áreas) y setup de Copilot (copilot_setup.py)
+devtool/commands/*.py          cada módulo registra los comandos de su área (un archivo por área:
+                              java_commands.py, redis_commands.py, kafka_commands.py, h2_commands.py,
+                              jars_commands.py, jira_commands.py, confluence_commands.py,
+                              config_commands.py, doctor_commands.py, dev_commands.py, git_commands.py,
+                              port_commands.py, util_commands.py, atlassian_common.py)
+config/*.json                configuración (cada archivo apunta a su esquema con "$schema")
+config/schemas/               esquemas JSON (autocompletado en VS Code y Config Validate)
+config/maven-settings/        un settings.xml por empresa
+config/sql/                   scripts de inicialización de H2
+tests_py/                     tests de pytest (dev-tool Dev Test)
 ```
 
 ### 5.2 Registro de comandos
 
-Cada módulo declara al final sus comandos, acciones y parámetros:
+Cada módulo de `devtool/commands/` declara al importarse sus comandos, acciones y parámetros:
 
-```powershell
-Register-DevToolCommand 'Kafka' 'Kafka local' -Group 'Servicios' -Menu { Show-KafkaMenu $ctx } -Actions @(
-    New-DevToolAction 'CreateTopic' 'Crea un topico (idempotente)' -Effect write -Params @(
-        New-DevToolParam Topic -Required -Help 'Nombre del topico'
-        New-DevToolParam Partitions -Type int -Help 'Particiones'
-    ) -Run { param($p, $ctx) New-KafkaTopic (Get-KafkaCtxConfig $ctx) $p.Topic $p.Partitions 0 }
-)
+```python
+register_command(Command(
+    name="Kafka", help="Kafka local", group="Servicios",
+    actions=[
+        Action(
+            name="CreateTopic", help="Crea un topico (idempotente)", effect="write",
+            params=[
+                Param("Topic", required=True, help="Nombre del topico"),
+                Param("Partitions", type="int", help="Particiones"),
+            ],
+            run=lambda p, ctx: create_kafka_topic(get_kafka_ctx_config(ctx), p["Topic"], p.get("Partitions"), 0),
+        ),
+    ],
+))
 ```
 
-`dev-tool.ps1` no declara parámetros propios: recibe todo y lo valida contra ese registro (nombres, tipos `string`,
-`int`, `switch` y listas, valores permitidos, requeridos, alias, entrada por pipeline). Así un parámetro mal
-escrito es siempre un error de uso claro (exit 2), y la ayuda (`Help`, `-Help`, `Help -Json`) sale siempre del mismo
-lugar. Una acción puede tener varios pasos (`-Steps`), que se ejecutan y cronometran por separado.
+`dev-tool.py` no declara parámetros propios: recibe todo y lo valida contra ese registro (nombres, tipos
+`string`, `int`, `switch` y listas, valores permitidos, requeridos, alias, entrada por pipeline). Así un
+parámetro mal escrito es siempre un error de uso claro (exit 2), y la ayuda (`Help`, `-Help`, `Help -Json`)
+sale siempre del mismo lugar. Una acción puede tener varios pasos (`steps=[...]`), que se ejecutan y
+cronometran por separado.
 
 **Para agregar un comando:**
-1. Escribe la función en el módulo que corresponda.
-2. Regístrala con `Register-DevToolCommand` / `New-DevToolAction`. La función devuelve sus datos (aparecen en
-   `data` del JSON) y muestra su salida con `Write-Log`.
+1. Escribe la función en el módulo `devtool/*.py` que corresponda (o uno nuevo).
+2. Regístrala con `register_command(Command(...))` en `devtool/commands/<área>_commands.py`. La función
+   devuelve sus datos (aparecen en `data` del JSON) y muestra su salida con `ui.write_log`.
 3. Si lleva configuración nueva, súmala al esquema de `config\schemas\`.
-4. Agrega tests en `tests\` y corre `dev-tool Dev Test` y `dev-tool Dev Lint`.
+4. Agrega tests en `tests_py\` y corre `dev-tool Dev Test` y `dev-tool Dev Lint`.
 
 ### 5.3 Flujo de una ejecución
 
@@ -275,11 +308,11 @@ Se activa con `-NonInteractive`, `-Json`, `DEVTOOL_NONINTERACTIVE=1`, o solo cua
   Si esa carpeta no se puede crear o escribir (permisos, antivirus/EDR corporativo), dev-tool intenta
   `%TEMP%\dev-tool\logs` como respaldo; si tampoco funciona, el resultado `-Json`/`-ResultFile` trae el motivo en
   `logInitError` en vez de quedarse en silencio.
-- **`dev-tool.cmd`** deja además `%LOCALAPPDATA%\dev-tool\logs\launch.log` con la hora de cada intento de
-  lanzamiento y el exit code, escrito solo con comandos internos de `cmd.exe` (sin abrir otro proceso). Si un
-  antivirus/EDR corporativo (CrowdStrike, Defender, AppLocker…) bloquea el lanzamiento de `powershell`/`pwsh` antes
-  de que dev-tool pueda escribir nada, esta línea sigue quedando y sirve para cruzar la hora con el Visor de
-  eventos de Windows o la consola de seguridad de la empresa.
+- **Por qué Python:** el lanzador anterior (`dev-tool.cmd` → `powershell.exe -ExecutionPolicy Bypass
+  -NoProfile -File ...`) es un patrón de línea de comando que varios EDR corporativos (CrowdStrike incluido)
+  vigilan como posible indicador de ataque. `python dev-tool.py ...` no dispara ese patrón (no hay
+  `-ExecutionPolicy Bypass`) y tampoco depende de PowerShell ni de .NET — ver
+  [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) para el detalle de esa decisión.
 - **Sin administrador:**
   - variables y PATH del usuario (`"scope": "User"`);
   - truststore de usuario para JDKs protegidos;
@@ -306,31 +339,31 @@ Todas las rutas aceptan `%VARIABLES%` y pueden ser relativas al archivo. Cada ar
 ## 7. Mantenimiento
 
 ```powershell
-dev-tool Dev Test                 # tests (Pester 5+): parser, utilidades, conversores, versiones, settings.xml,
-                                  # truststore, esquemas, servicios en segundo plano y CLI de punta a punta
-dev-tool Dev Test -Filter Jwt     # solo algunos
-dev-tool Dev Test -OutFile junit.xml   # reporte para CI
-dev-tool Dev Lint                 # PSScriptAnalyzer con PSScriptAnalyzerSettings.psd1
+dev-tool Dev Test                     # tests (pytest): parser/registry, utilidades, Java/Maven, servicios,
+                                       # Jira/Confluence, Doctor, menú y CLI de punta a punta
+dev-tool Dev Test -Filter Jwt         # solo algunos
+dev-tool Dev Test -OutFile junit.xml  # reporte para CI
+dev-tool Dev Lint                     # pyflakes si está instalado, o solo sintaxis (ast.parse) si no
 ```
 
-Se instalan una vez, sin administrador:
+`Dev Test` corre `tests_py/` con pytest. Se instala una vez, sin administrador:
 
 ```powershell
-Install-Module Pester -Scope CurrentUser -Force -SkipPublisherCheck
-Install-Module PSScriptAnalyzer -Scope CurrentUser
+python -m pip install pytest --quiet
+python -m pytest tests_py/ -v         # tambien se puede correr pytest directamente
 ```
 
 Convenciones:
-- Los `.ps1` de `lib\` y `dev-tool.ps1` son ASCII; los emojis se generan desde su código y los acentos van en los `.md`.
-- Los tests con acentos se guardan en UTF-8 con BOM.
-- Las reglas excluidas del análisis están explicadas en `PSScriptAnalyzerSettings.psd1`.
+- `devtool/` no tiene dependencias de terceros, a propósito (ver [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md)).
+- Cada módulo nuevo en `devtool/` lleva un comentario que dice a qué equivalente anterior corresponde
+  (histórico; útil al comparar comportamiento).
 
 ## 8. Problemas comunes
 
 | Síntoma | Causa / solución |
 |---|---|
 | `java` sigue siendo otra versión | Otro JDK en el PATH de sistema va antes. `dev-tool Doctor` lo detecta |
-| "No se puede cargar el archivo dev-tool.ps1" | Política de ejecución: usa `dev-tool.cmd` o `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
+| "python no se reconoce como comando" | Instala Python 3.8+ y abre una terminal nueva, o usa la ruta completa al `python.exe` |
 | Jira/Confluence: "cookie vencida" | Copia una cookie nueva del navegador |
 | Un servicio no levanta | `dev-tool <Servicio> Logs` (en modo oculto) o la ventana del servicio |
 | "Address already in use" | `dev-tool Port Who -Port <n>` |

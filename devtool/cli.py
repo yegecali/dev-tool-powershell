@@ -6,25 +6,40 @@ Git, Doctor...). Los comandos aun no migrados simplemente no existen todavia en 
 """
 
 import json
+import os
 import re
 import sys
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from devtool import config as devconfig
-from devtool import help as devhelp
-from devtool import log as devlog
-from devtool import runtime
-from devtool import steps as devsteps
-from devtool import ui
-from devtool.errors import DevToolError, UsageError, get_error_hint
-from devtool.interactive import test_non_interactive_session
-from devtool.parser import Invocation, is_option_token, resolve_invocation
-from devtool.registry import DEVTOOL_VERSION
+from devtool.core import config as devconfig
+from devtool.core import help as devhelp
+from devtool.core import log as devlog
+from devtool.core import runtime
+from devtool.core import steps as devsteps
+from devtool.core import ui
+from devtool.core.errors import DevToolError, ErrorWithData, UsageError, get_error_hint
+from devtool.core.interactive import test_non_interactive_session
+from devtool.core.parser import Invocation, is_option_token, resolve_invocation
+from devtool.core.registry import DEVTOOL_VERSION
 
 # Importa los modulos de comandos para que se registren (equivalente a lib/Loader.ps1).
-from devtool.commands import git_commands, port_commands, util_commands  # noqa: F401
+from devtool.commands import (  # noqa: F401
+    config_commands,
+    confluence_commands,
+    dev_commands,
+    doctor_commands,
+    git_commands,
+    h2_commands,
+    java_commands,
+    jars_commands,
+    jira_commands,
+    kafka_commands,
+    port_commands,
+    redis_commands,
+    util_commands,
+)
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -172,9 +187,9 @@ def main(argv: List[str]) -> int:
         current_step: Optional[str] = None
         try:
             config_defaults = {
-                "ConfigPath": "settings.json", "ProfilesConfigPath": "profiles.json", "RedisConfigPath": "redis.json",
-                "KafkaConfigPath": "kafka.json", "JiraConfigPath": "jira.json", "H2ConfigPath": "h2.json",
-                "ConfluenceConfigPath": "confluence.json", "JarsConfigPath": "jars.json",
+                "ConfigPath": "settings.json", "DomainsPath": "domains.json", "ProfilesConfigPath": "profiles.json",
+                "RedisConfigPath": "redis.json", "KafkaConfigPath": "kafka.json", "JiraConfigPath": "jira.json",
+                "H2ConfigPath": "h2.json", "ConfluenceConfigPath": "confluence.json", "JarsConfigPath": "jars.json",
             }
             g = invocation.globals
             paths = {}
@@ -191,32 +206,71 @@ def main(argv: List[str]) -> int:
                     raise
                 devlog.add_log_line("settings.json no disponible: {}".format(exc))
 
-            # Java/Maven, servicios y Atlassian aun no se migraron: ctx trae placeholders para esas
-            # claves (ver MIGRATION_PYTHON.md). Ningun comando migrado hasta ahora los usa.
+            # javaHome/javaVersions: igual que dev-tool.ps1 (JDK por defecto para Kafka/H2/Jars
+            # cuando su propia config no define javaHome/javaVersion: la version activa de
+            # settings.json, la default, o JAVA_HOME).
+            from devtool.java.versions import get_tool_versions
+            from devtool.java.select import select_tool_version
+
+            java_versions = get_tool_versions(config_obj, config_dir, "java") if config_obj else []
+            java_home = os.environ.get("JAVA_HOME")
+            try:
+                default_java = select_tool_version(config_obj, config_dir, "java", no_prompt=True, prefer_active=True)
+                if default_java:
+                    java_home = default_java.home
+            except Exception:
+                pass
+
             ctx = {
                 "config": config_obj, "configDir": config_dir, "configPath": paths["ConfigPath"],
-                "domainsPath": None, "profilesConfigPath": paths["ProfilesConfigPath"],
+                "domainsPath": paths["DomainsPath"], "profilesConfigPath": paths["ProfilesConfigPath"],
                 "redisConfigPath": paths["RedisConfigPath"], "kafkaConfigPath": paths["KafkaConfigPath"],
                 "jiraConfigPath": paths["JiraConfigPath"], "h2ConfigPath": paths["H2ConfigPath"],
                 "confluenceConfigPath": paths["ConfluenceConfigPath"], "jarsConfigPath": paths["JarsConfigPath"],
-                "javaHome": None, "javaVersions": [],
+                "javaHome": java_home, "javaVersions": java_versions,
             }
 
             if not invocation.command:
-                raise UsageError(
-                    "Indica un comando (dev-tool Help los lista). El modo interactivo con menus aun no "
-                    "esta en la version Python (ver MIGRATION_PYTHON.md)."
-                )
+                if non_interactive:
+                    from devtool.core.registry import COMMANDS
+
+                    names = ", ".join(sorted(COMMANDS.keys()))
+                    raise UsageError("Indica un comando (dev-tool Help los lista): {}.".format(names))
+                from devtool import menu
+
+                menu.show_main_menu(ctx)
+                devlog.add_log_line("===== fin: menu interactivo cerrado")
+                return 0
             if not invocation.action:
                 acts = ", ".join(a.name for a in invocation.command.actions if a.name)
                 raise UsageError("'{}' necesita una accion: {}.".format(invocation.command_name, acts))
 
             action = invocation.action
             label = "{} {}".format(invocation.command_name, action.name) if action.name else invocation.command_name
-            current_step = label
-            result = devsteps.invoke_step(label, action.run, (invocation.params, ctx))
-            data = _merge_step_data([result])
+            if action.steps:
+                state: Dict[str, Any] = {}
+                results = []
+                for step in action.steps:
+                    current_step = step["name"]
+                    results.append(devsteps.invoke_step(step["name"], step["run"], (invocation.params, ctx, state)))
+                data = _merge_step_data(results)
+            else:
+                current_step = label
+                result = devsteps.invoke_step(label, action.run, (invocation.params, ctx))
+                data = _merge_step_data([result])
             current_step = None
+        except ErrorWithData as exc:
+            exit_code = 1
+            data = exc.data
+            _report_error(exc, current_step)
+            failure = devsteps.last_failure
+            error_info = {
+                "kind": "error", "code": None, "message": str(exc), "step": current_step,
+                "hint": get_error_hint(str(exc) + " " + (" ".join(failure.output) if failure else "")),
+                "failedCommand": failure.command if failure else None,
+                "failedExit": failure.exit_code if failure else None,
+                "failedOutput": [line for line in failure.output if line.strip()][-15:] if failure else None,
+            }
 
             if action.display == "raw" and data is not None and not json_mode:
                 items = data if isinstance(data, list) else [data]

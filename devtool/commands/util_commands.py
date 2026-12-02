@@ -3,9 +3,10 @@
 
 import urllib.parse
 
-from devtool import hash_util, jwt_util, ui
-from devtool.registry import Action, Command, Param, register_command
-from devtool.textio import from_base64_text, get_input_bytes, get_input_text, to_base64_text, write_util_result
+from devtool.utils import hash_util, jwt_util
+from devtool.core import ui
+from devtool.core.registry import Action, Command, Param, register_command
+from devtool.utils.textio import from_base64_text, get_input_bytes, get_input_text, to_base64_text, write_util_result
 
 
 def _util_input():
@@ -63,7 +64,7 @@ def _run_b64_decode(p, ctx):
     if any(ord(c) < 0x20 and c not in "\r\n\t" for c in decoded):
         ui.write_log("El contenido parece binario; usa -OutFile <archivo> para guardarlo sin perder bytes.", "Warn")
     if p.get("Copy"):
-        from devtool.textio import copy_to_clipboard
+        from devtool.utils.textio import copy_to_clipboard
 
         if copy_to_clipboard(decoded):
             ui.write_log("Copiado al portapapeles.", "Ok")
@@ -71,7 +72,7 @@ def _run_b64_decode(p, ctx):
 
 
 def _resolve(encoding: str) -> str:
-    from devtool.textio import resolve_encoding
+    from devtool.utils.textio import resolve_encoding
 
     return resolve_encoding(encoding)
 
@@ -87,7 +88,7 @@ def _run_hash(p, ctx):
             fh.write("\n".join(lines))
         ui.write_log("Guardado en {}".format(out_file), "Ok")
     if p.get("Copy"):
-        from devtool.textio import copy_to_clipboard
+        from devtool.utils.textio import copy_to_clipboard
 
         if copy_to_clipboard("\n".join(lines)):
             ui.write_log("Copiado al portapapeles.", "Ok")

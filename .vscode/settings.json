@@ -1,14 +1,11 @@
 {
-  "powershell.scriptAnalysis.enable": true,
-  "powershell.scriptAnalysis.settingsPath": "PSScriptAnalyzerSettings.psd1",
-  "powershell.codeFormatting.preset": "OTBS",
   "files.encoding": "utf8",
   "files.trimTrailingWhitespace": true,
   "chat.useAgentsMdFile": true,
   "github.copilot.chat.codeGeneration.useInstructionFiles": true,
   "chat.promptFiles": true,
   "chat.useAgentSkills": true,
-  "[powershell]": {
+  "[python]": {
     "files.encoding": "utf8"
   },
   "json.schemas": [

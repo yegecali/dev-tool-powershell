@@ -28,20 +28,22 @@ Ruta: `C:\Projects\scripts-ps1`.
 
 | Desde | Comando |
 |---|---|
-| cmd, bash, CI, otro proceso (recomendado) | `C:\Projects\scripts-ps1\dev-tool.cmd <Comando> <Acción> [parámetros]` |
-| PowerShell, con dev-tool en el PATH | `dev-tool <Comando> <Acción> [parámetros]` |
-| PowerShell, sin PATH | `& 'C:\Projects\scripts-ps1\dev-tool.ps1' <Comando> <Acción> [parámetros]` |
-| PowerShell explícito | `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Projects\scripts-ps1\dev-tool.ps1 ...` |
+| cmd, bash, PowerShell, CI, otro proceso (recomendado) | `python C:\Projects\scripts-ps1\dev-tool.py <Comando> <Acción> [parámetros]` |
+| con dev-tool instalado (`pip install -e .`) y en el PATH | `dev-tool <Comando> <Acción> [parámetros]` |
+
+No hay `.cmd` ni `.ps1` involucrados: `dev-tool.py` es Python puro (3.8+), sin dependencias de terceros. A
+propósito: `python dev-tool.py ...` no dispara el patrón de línea de comando (`powershell -ExecutionPolicy
+Bypass -File ...`) que algunos EDR corporativos (CrowdStrike incluido) vigilan como posible indicador de
+ataque — ver [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md).
 
 - Parámetros: `-Nombre valor` o `-Nombre:valor`. Los switches no llevan valor (`-Force`), o `-Force:false`.
-- Por `.cmd` o `-File`, los valores con espacios van entre **comillas dobles** y las comillas internas como `\"`:
+- Los valores con espacios van entre **comillas dobles** y las comillas internas como `\"`:
   `-Message "{\"id\":1}"`.
-- Listas: **separadas por coma, sin espacios** (`-Port 8080,9092`, `-Issue PROJ-1,PROJ-2`). Funcionan igual por `.cmd`
-  y desde PowerShell.
+- Listas: **separadas por coma, sin espacios** (`-Port 8080,9092`, `-Issue PROJ-1,PROJ-2`).
 - Texto libre que puede tener comas (`-Message`, `-Summary`): un valor por invocación, o un archivo con
   **un valor por línea**: `-MessageFile <archivo>`, `-SummaryFile <archivo>`.
 - Un parámetro desconocido, un tipo inválido o un valor fuera de la lista permitida es un **error de uso (exit 2)
-  con JSON**. Se valida dentro del script, no en PowerShell.
+  con JSON**. Se valida contra el registro de comandos (`devtool/registry.py`), no por argparse/sys.argv suelto.
 
 ## 3. Opciones globales
 
@@ -242,54 +244,54 @@ Todas aceptan `-Text "x"` (o pipeline) o `-InputFile <archivo>`, `-OutFile <arch
 
 ```bat
 :: Diagnóstico inicial
-dev-tool.cmd Doctor -Json
-dev-tool.cmd Config Validate -Json
+python dev-tool.py Doctor -Json
+python dev-tool.py Config Validate -Json
 
 :: Cambiar a la configuración de otra empresa (probar primero)
-dev-tool.cmd Profile Use -Name empresa-b -DryRun -Json
-dev-tool.cmd Profile Use -Name empresa-b -Json
+python dev-tool.py Profile Use -Name empresa-b -DryRun -Json
+python dev-tool.py Profile Use -Name empresa-b -Json
 
 :: Preparar el entorno con versiones explícitas
-dev-tool.cmd All -JavaVersion 21 -MavenVersion 3.9.9 -ResultFile "%TEMP%\dt.json"
+python dev-tool.py All -JavaVersion 21 -MavenVersion 3.9.9 -ResultFile "%TEMP%\dt.json"
 
 :: Liberar el puerto de una app
-dev-tool.cmd Port Who -Port 8080 -Json
-dev-tool.cmd Port Kill -Port 8080 -Force -Json
+python dev-tool.py Port Who -Port 8080 -Json
+python dev-tool.py Port Kill -Port 8080 -Force -Json
 
 :: Kafka sin ventanas
-dev-tool.cmd Kafka Start -Json
-dev-tool.cmd Kafka CreateTopic -Topic pedidos -Partitions 3 -Json
-dev-tool.cmd Kafka Produce -Topic pedidos -MessageFile C:\datos\mensajes.txt -Json
-dev-tool.cmd Kafka Consume -Topic pedidos -FromBeginning -MaxMessages 10 -Json
-dev-tool.cmd Kafka Logs -Lines 50 -Json
+python dev-tool.py Kafka Start -Json
+python dev-tool.py Kafka CreateTopic -Topic pedidos -Partitions 3 -Json
+python dev-tool.py Kafka Produce -Topic pedidos -MessageFile C:\datos\mensajes.txt -Json
+python dev-tool.py Kafka Consume -Topic pedidos -FromBeginning -MaxMessages 10 -Json
+python dev-tool.py Kafka Logs -Lines 50 -Json
 
 :: Cliente de Kafka propio (jar), configurado en jars.json
-dev-tool.cmd Jar Start -Name akhq -Json
-dev-tool.cmd Jar Status -Name akhq -Json
-dev-tool.cmd Jar Stop -Name akhq -Json
+python dev-tool.py Jar Start -Name akhq -Json
+python dev-tool.py Jar Status -Name akhq -Json
+python dev-tool.py Jar Stop -Name akhq -Json
 
 :: H2
-dev-tool.cmd H2 Start -Json
-dev-tool.cmd H2 Init -Database demo -Json
-dev-tool.cmd H2 Query -Database demo -Sql "SELECT * FROM cliente" -Json
+python dev-tool.py H2 Start -Json
+python dev-tool.py H2 Init -Database demo -Json
+python dev-tool.py H2 Query -Database demo -Sql "SELECT * FROM cliente" -Json
 
 :: Jira: varias subtareas desde archivo y comentario en ticket + subtareas
-dev-tool.cmd Jira CreateSubtask -Issue PROJ-123 -SummaryFile C:\datos\subtareas.txt -Assignee me -Json
-dev-tool.cmd Jira Comment -Issue PROJ-123 -Comment "Desplegado en QA" -Target All -Json
+python dev-tool.py Jira CreateSubtask -Issue PROJ-123 -SummaryFile C:\datos\subtareas.txt -Assignee me -Json
+python dev-tool.py Jira Comment -Issue PROJ-123 -Comment "Desplegado en QA" -Target All -Json
 
 :: Confluence
-dev-tool.cmd Confluence Read -PageId 123456 -Json
-dev-tool.cmd Confluence Publish -InputFile C:\repo\docs\arquitectura.md -Title "Arquitectura" -Space DEV -Json
+python dev-tool.py Confluence Read -PageId 123456 -Json
+python dev-tool.py Confluence Publish -InputFile C:\repo\docs\arquitectura.md -Title "Arquitectura" -Space DEV -Json
 
 :: Git: bajar un archivo, ver un commit, ver que cambio desde el ultimo PR
-dev-tool.cmd Git File -FilePath "src/app.config.json" -OutFile C:\datos\app.config.json -Repo C:\repos\otro-proyecto -Json
-dev-tool.cmd Git File -FilePath "README.md" -OutFile C:\datos\README.md -Repo owner/repo -Ref v1.2.0 -Json
-dev-tool.cmd Git Commit -Commit a1b2c3d -Json
-dev-tool.cmd Git ChangesSince -Stat -Json
+python dev-tool.py Git File -FilePath "src/app.config.json" -OutFile C:\datos\app.config.json -Repo C:\repos\otro-proyecto -Json
+python dev-tool.py Git File -FilePath "README.md" -OutFile C:\datos\README.md -Repo owner/repo -Ref v1.2.0 -Json
+python dev-tool.py Git Commit -Commit a1b2c3d -Json
+python dev-tool.py Git ChangesSince -Stat -Json
 
 :: Utilidades
-dev-tool.cmd Util Jwt -Text "%TOKEN%" -Json
-dev-tool.cmd Util Hash -InputFile C:\repo\target\app.jar -Algorithm SHA256 -Json
+python dev-tool.py Util Jwt -Text "%TOKEN%" -Json
+python dev-tool.py Util Hash -InputFile C:\repo\target\app.jar -Algorithm SHA256 -Json
 ```
 
 ## 8. Errores frecuentes

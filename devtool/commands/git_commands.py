@@ -1,7 +1,7 @@
 """Comando Git. Equivalente a lib/utils/GitCommands.ps1."""
 
-from devtool.git_repo import invoke_git_changes_since, invoke_git_get_file, invoke_git_show_commit
-from devtool.registry import Action, Command, Param, register_command
+from devtool.utils.git_repo import invoke_git_changes_since, invoke_git_get_file, invoke_git_show_commit
+from devtool.core.registry import Action, Command, Param, register_command
 
 
 def _repo_param() -> Param:

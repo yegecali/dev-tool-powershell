@@ -14,4 +14,10 @@ dependencies = []
 dev-tool = "devtool.cli:run"
 
 [tool.setuptools]
-packages = ["devtool", "devtool.commands"]
+packages = [
+    "devtool", "devtool.commands", "devtool.core", "devtool.java", "devtool.services",
+    "devtool.atlassian", "devtool.utils", "devtool.diagnostics",
+]
+
+[tool.pytest.ini_options]
+markers = ["slow: arranca un servicio real (Kafka) y tarda mas de lo normal"]

@@ -7,12 +7,12 @@ linea de comando completa del proceso (se eligio `tasklist`, sin dependencias de
 import time
 from typing import List, Optional
 
-from devtool import runtime, ui
-from devtool.config import to_port_list
-from devtool.errors import UsageError
-from devtool.ports import format_short_command, get_port_process_info, get_tcp_listeners, tasklist_names
-from devtool.process_run import run_native
-from devtool.registry import Action, Command, Param, register_command
+from devtool.core import runtime, ui
+from devtool.core.config import to_port_list
+from devtool.core.errors import UsageError
+from devtool.utils.ports import format_short_command, get_port_process_info, get_tcp_listeners, tasklist_names
+from devtool.core.process_run import run_native
+from devtool.core.registry import Action, Command, Param, register_command
 
 
 def show_port_owner(ports: Optional[List[int]]) -> List[dict]:

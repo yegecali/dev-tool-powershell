@@ -26,15 +26,17 @@ Copia a `<proyecto>\.github\` solo archivos de texto para Copilot, orientados a 
 
 **No copia los scripts de dev-tool ni su configuración.** Los archivos llaman a dev-tool en esta máquina:
 
-- Si la carpeta de dev-tool está en el PATH (`dev-tool Install`), usan `dev-tool.cmd`.
-- Si no, usan la ruta completa (por ejemplo `C:\Projects\scripts-ps1\dev-tool.cmd`).
+- Si `dev-tool` está instalado (`pip install -e .`) y en el PATH, usan `dev-tool`.
+- Si no, usan `python <ruta>\dev-tool.py` con la ruta completa (por ejemplo
+  `python C:\Projects\scripts-ps1\dev-tool.py`).
 
-Por eso, si mueves dev-tool de carpeta o lo agregas al PATH, vuelve a ejecutar `Copilot Install`. Tampoco aparecen
-rutas de binarios ni datos de la empresa: cada máquina tiene su propia configuración de dev-tool y Copilot no la
-necesita. En una laptop corporativa con otras rutas funciona igual.
+Por eso, si mueves dev-tool de carpeta o cambias cómo lo tienes instalado, vuelve a ejecutar `Copilot Install`.
+Tampoco aparecen rutas de binarios ni datos de la empresa: cada máquina tiene su propia configuración de
+dev-tool y Copilot no la necesita. En una laptop corporativa con otras rutas funciona igual.
 
-Recomendado: `dev-tool Install` una vez (agrega dev-tool al PATH del usuario) y después `Copilot Install`, así los
-archivos dicen `dev-tool.cmd` y sirven aunque dev-tool esté en otra carpeta en otra máquina.
+Recomendado: `dev-tool Install` una vez (agrega dev-tool al PATH del usuario) o `pip install -e .`, y después
+`Copilot Install`, así los archivos usan `dev-tool` y sirven aunque dev-tool esté en otra carpeta en otra
+máquina.
 
 ## Comandos
 

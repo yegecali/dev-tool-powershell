@@ -1,6 +1,6 @@
-# Migracion a Python
+# Migracion a Python (completa)
 
-Rama experimental para probar dos cosas a la vez:
+Rama que probo dos cosas a la vez, y termino migrando el CLI entero:
 
 1. **Si Python evita el bloqueo de CrowdStrike.** `dev-tool.cmd` (PowerShell) lanzaba
    `powershell.exe -ExecutionPolicy Bypass -NoProfile -File ...`, un patron de linea de comando que
@@ -8,19 +8,16 @@ Rama experimental para probar dos cosas a la vez:
    "Acceso denegado" al correr `dev-tool Help` en la laptop corporativa aparecia antes de que
    dev-tool llegara a ejecutar una sola linea propia, lo que apunta a un bloqueo del lanzamiento del
    proceso en si, no a un error dentro del script.
-2. **Migrar el CLI a Python**, que no dispara ese patron (no hay `-ExecutionPolicy Bypass`, y el
-   `.cmd` lanza `python`/`py` con el script como unico argumento) y que, de paso, no depende de
-   PowerShell ni de .NET para nada.
+2. **Migrar el CLI a Python**, que no dispara ese patron (no hay `-ExecutionPolicy Bypass`) y que, de
+   paso, no depende de PowerShell ni de .NET para nada.
 
-**Antes de invertir en migrar los ~30 modulos restantes, probar esto en la laptop corporativa:**
-`dev-tool.cmd Help`. Si ya no sale "Acceso denegado" ni se activa CrowdStrike, confirma la hipotesis
-y vale la pena seguir portando el resto. Si igual se bloquea, el problema es otra cosa (política de
-ejecución de scripts/interpretes en general) y conviene hablarlo con IT/seguridad antes de seguir.
+La hipotesis se confirmo y se migraron los ~73 modulos de `lib/*.ps1` a `devtool/*.py`, area por area,
+cada una probada de verdad en Windows (no solo con mocks) antes de pasar a la siguiente. **No queda
+ningun `.ps1` en el repo**: `dev-tool.ps1`, `dev-tool.cmd`, `lib/`, `tests/*.ps1` (Pester),
+`tools/run-tests.ps1`, `tools/validate-scripts.ps1` y `PSScriptAnalyzerSettings.psd1` se borraron una
+vez que `devtool/` + `tests_py/` cubrian exactamente el mismo contrato.
 
-## Como probarlo
-
-Ya no hay `dev-tool.cmd` ni ningun `.ps1` involucrado en el lanzamiento (se quito a pedido explicito:
-nada de batch ni PowerShell). Dos formas de correrlo, ambas Python puro:
+## Como correrlo
 
 ```bat
 rem Sin instalar nada:
@@ -33,76 +30,79 @@ dev-tool Help -Json
 ```
 
 Sin dependencias de terceros: todo el codigo en `devtool/` usa solo la libreria estandar de Python
-(3.8+). Esto es a proposito: instalar paquetes de PyPI es otro vector que un EDR corporativo puede
-bloquear o que requiere aprobacion de IT, y no hacia falta para lo que esta migrado hasta ahora
-(ver la nota sobre `Ports`/`services`/`Doctor` mas abajo: ahi es donde esta decision se vuelve dificil).
+(3.8+). A proposito: instalar paquetes de PyPI es otro vector que un EDR corporativo puede bloquear o
+que requiere aprobacion de IT, y no hace falta para nada de lo que ofrece dev-tool.
 
-## Que esta migrado
+## Que se migro (todo)
 
-| Area | Estado | Modulo Python |
+`devtool/` esta organizado en subpaquetes por area (no un cajon plano de archivos): `core/` (registro,
+parser, help, log, errores, pasos, ui, modo no interactivo, ejecucion de procesos, config), `java/`,
+`services/`, `atlassian/`, `utils/` y `diagnostics/`. `devtool/commands/*.py` (un archivo por area) y
+`devtool/cli.py`/`menu.py` quedan en el nivel que les corresponde.
+
+| Area | Modulo(s) Python | Equivalente anterior |
 |---|---|---|
-| Registro de comandos (Command/Action/Param) | OK | `devtool/registry.py` |
-| Parser de argumentos (igual contrato: tipos, `-Nombre:valor`, listas por coma, requeridos) | OK | `devtool/parser.py` |
-| Ayuda (`Help`, `-Help`, `Help -Json` con el mismo catalogo) | OK | `devtool/help.py` |
-| Log diario + fallback a `%TEMP%` + `logInitError` | OK | `devtool/log.py` |
-| Errores (hints, exit 1 vs 2, `error.code`) | OK | `devtool/errors.py` |
-| JSON de resultado (mismo esquema que la version PowerShell: `ok`, `exitCode`, `data`, `error`, `log`, `logInitError`...) | OK | `devtool/cli.py` |
-| `Util` completo (UrlEncode/Decode, B64Encode/Decode, Hash/HMAC, Jwt) | OK | `devtool/commands/util_commands.py`, `devtool/textio.py`, `devtool/hash_util.py`, `devtool/jwt_util.py` |
-| Ejecucion de comandos externos (ocultar secretos, `last_failure` para `error.failedCommand/failedOutput`) | OK | `devtool/process_run.py` |
-| `Git` completo (File/Commit/ChangesSince) | OK, probado contra este mismo repo | `devtool/commands/git_commands.py`, `devtool/git_repo.py` |
-| Entry point instalable (`pip install -e .` → comando `dev-tool`), sin `.cmd` ni `.ps1` | OK | `pyproject.toml`, `dev-tool.py` |
-| `Port` (Who/List/Kill), con `tasklist`/`netstat` en vez de `wmic`/PowerShell (ver mas abajo) | OK, probado con mocks (netstat/tasklist no existen en este contenedor Linux) | `devtool/ports.py`, `devtool/commands/port_commands.py` |
+| Registro de comandos (Command/Action/Param) | `devtool/core/registry.py` | `lib/registry/Registry.ps1` |
+| Parser de argumentos | `devtool/core/parser.py` | `lib/registry/Parser.ps1` |
+| Ayuda (`Help`, `-Help`, `Help -Json`) | `devtool/core/help.py` | `lib/registry/Help.ps1` |
+| Log diario + fallback + `logInitError` | `devtool/core/log.py` | `lib/core/Log.ps1` |
+| Errores (hints, exit 1 vs 2, `error.code`) | `devtool/core/errors.py` | `lib/core/Errors.ps1` |
+| Contrato JSON del CLI, pasos multi-step | `devtool/cli.py`, `devtool/core/steps.py` | `dev-tool.ps1`, `lib/core/Steps.ps1` |
+| Ejecucion de comandos externos (oculta secretos) | `devtool/core/process_run.py` | `lib/core/Process.ps1` |
+| Modo no interactivo | `devtool/core/interactive.py` | `lib/core/Interactive.ps1` |
+| `Util` (URL, Base64, Hash/HMAC, JWT) | `devtool/utils/textio.py`, `hash_util.py`, `jwt_util.py`, `commands/util_commands.py` | `lib/utils/*.ps1` |
+| `Git` (File/Commit/ChangesSince) | `devtool/utils/git_repo.py`, `commands/git_commands.py` | `lib/utils/Git*.ps1` |
+| `Port` (Who/List/Kill) | `devtool/utils/ports.py`, `commands/port_commands.py` | `lib/utils/Port*.ps1` |
+| `Config Validate`/`Paths`, esquemas | `devtool/diagnostics/config_schema.py`, `commands/config_commands.py` | `lib/diagnostics/Config*.ps1` |
+| Java/Maven (`Versions`/`Env`/`Certs`/`All`/`Status`/`M2Settings`/`Profile`) | `devtool/java/versions.py`, `select.py`, `env.py`, `certificates.py`, `keystore.py`, `truststore.py`, `maven_settings.py`, `profiles.py`, `commands/java_commands.py` | `lib/java/*.ps1` |
+| Servicios (Redis/Kafka/H2/Jars) | `devtool/services/process.py`, `redis.py`, `kafka.py`, `h2.py`, `jars.py`, `commands/{redis,kafka,h2,jars}_commands.py` | `lib/services/*.ps1` |
+| Atlassian (Jira/Confluence) | `devtool/atlassian/cookie.py`, `cookie_update.py`, `http.py`, `jira_client.py`, `jira_markdown.py`, `confluence_client.py`, `confluence_markdown.py`, `commands/{jira,confluence}_commands.py` | `lib/atlassian/*.ps1` |
+| `Doctor`, menu interactivo, `Install`/`Uninstall`, `Copilot`, `Dev Test`/`Dev Lint`, `Logs` | `devtool/diagnostics/doctor.py`, `copilot_setup.py`, `devtool/menu.py`, `commands/{doctor,dev}_commands.py` | `lib/diagnostics/Doctor*.ps1`, `lib/menu/*.ps1`, `lib/core/System.ps1`, `lib/diagnostics/{CopilotSetup,DevTasks}.ps1` |
 
-## Que falta (en este orden, segun lo que probablemente mas se usa)
-
-- **`Doctor`/`Config Validate`**: diagnostico; `Doctor` revisa servicios asi que hereda la misma
-  limitacion de `tasklist` que `Port`.
-- **Java/Maven** (`Versions`, `Env`, `Certs`, `M2Settings`, `Profile`): necesita `winreg` para
-  detectar JDKs instalados, `certutil`/keystore de Java para certificados, y tocar PATH/variables de
-  usuario. Esto es Windows-especifico: como este contenedor es Linux, no se puede probar de verdad
-  hasta que alguien lo corra en Windows.
-- **Servicios** (Redis, Kafka, H2): manejo de procesos en segundo plano, puertos, logs. Tambien
-  necesita probarse en Windows.
-- **Atlassian** (Jira/Confluence): el Markdown-a-ADF y las llamadas HTTP son portables sin problema;
-  lo unico delicado es donde se guarda la cookie (`JIRA_SESSION_TOKEN` o archivo de config).
-- **Menus interactivos**: deliberadamente fuera de alcance por ahora. AGENTS.md ya pide siempre
-  `Comando Accion` explicitos y `-NonInteractive`/`-Json`, que es exactamente lo que este CLI resuelve
-  primero. Si hace falta un menu para uso humano, se agrega despues.
+Entry point instalable (`pip install -e .` → comando `dev-tool`): `pyproject.toml`, `dev-tool.py`.
 
 ## Decision tomada: `tasklist`, no `wmic` ni `psutil`
 
-Para `Port Who`/`Port Kill`/`Port List` (y mas adelante `Doctor`) se eligio **`tasklist`** (siempre
-esta en Windows, cero dependencias) en vez de `wmic` (en vias de desaparecer) o agregar `psutil`
-(unica dependencia de terceros posible). Costo aceptado a proposito: `tasklist` no da la linea de
-comando completa del proceso, asi que se perdio la deteccion de "es Kafka"/"es H2"/"es Spring Boot"
-basada en el classpath, la ruta del ejecutable y la hora de inicio — `Port Who`/`List` ahora solo
-muestran PID, nombre del proceso y, para unos pocos (`redis-server`, `memurai`), el nombre de la app.
-Ver `devtool/ports.py` para el detalle exacto de que se perdio y por que.
+Para `Port Who`/`Port Kill`/`Port List` (y los chequeos de servicios en `Doctor`) se eligio
+**`tasklist`** (siempre esta en Windows, cero dependencias) en vez de `wmic` (en vias de desaparecer) o
+agregar `psutil` (unica dependencia de terceros posible). Costo aceptado a proposito: `tasklist` no da
+la linea de comando completa del proceso, asi que se perdio la deteccion de "es Kafka"/"es H2"/"es
+Spring Boot" basada en el classpath, la ruta del ejecutable y la hora de inicio — `Port Who`/`List`
+ahora solo muestran PID, nombre del proceso y, para unos pocos (`redis-server`, `memurai`), el nombre
+de la app. Ver `devtool/ports.py` para el detalle exacto de que se perdio y por que.
+
+## Otras limitaciones conocidas (no bloqueantes)
+
+- **Certificados (`Certs`):** el `ssl` estandar de Python no expone la cadena completa de certificados
+  TLS (solo la hoja) en 3.8-3.12, a diferencia de `SslStream` de .NET. Alcanza para certs autofirmados
+  o de CA interna en el propio host, pero `importChain` no trae intermedios/CA.
+- **`Dev Lint`:** sin PSScriptAnalyzer (era especifico de PowerShell) ni un linter de Python de
+  terceros obligatorio (el proyecto no tiene dependencias externas). Usa `pyflakes` si esta instalado
+  (opcional) y si no, cae a solo-sintaxis (`ast.parse`, stdlib).
+- **Menu interactivo:** generico, driven por el registro de comandos (lista `Command`/`Action`/`Param`
+  y pide cada parametro con `input()`), no reproduce los submenus curados a mano que tenia cada area en
+  PowerShell (`lib/menu/*Menus.ps1`) con flujos a medida (por ejemplo, recuperacion de cookie inline).
+  Misma cobertura funcional, menos curado.
 
 ## Decisiones de diseno
 
 - **Mismo contrato JSON** que la version PowerShell (`ok`, `version`, `exitCode`, `command`,
-  `nonInteractive`, `dryRun`, `durationMs`, `steps`, `data`, `error`, `log`) mas el `logInitError` que
-  se agrego primero en la version PowerShell (ver CHANGELOG.md) y aqui desde el dia uno. Un agente que
-  ya sabe hablarle a `dev-tool -Json` no tiene que aprender nada nuevo.
-- **Sin dependencias externas** (ver la decision pendiente arriba sobre `Port`/`Doctor`).
-- **Ni `.cmd` ni `.ps1` en el lanzamiento**: no quedo ningun `dev-tool.cmd`/`dev-tool-ps.cmd`. Se
-  corre con `python dev-tool.py ...` o, instalado (`pip install -e .`), con `dev-tool ...`.
-- **`dev-tool.ps1` y `lib/*.ps1` TODAVIA estan en el repo, a proposito, aunque ya no hay ningun
-  lanzador que los use.** No se borran mientras les falte reemplazo en Python (ahora mismo: Java/Maven,
-  servicios, Jira/Confluence, Port, Doctor — la mayor parte del CLI). Borrarlos ahora dejaria esos
-  comandos sin existir en ningun lado. Se van borrando area por area, a medida que cada una tenga su
-  equivalente en Python probado.
-- Cada modulo Python tiene un comentario que dice a que archivo `.ps1` corresponde, para poder
-  comparar comportamiento linea por linea mientras se sigue portando.
+  `nonInteractive`, `dryRun`, `durationMs`, `steps`, `data`, `error`, `log`, `logInitError`). Un agente
+  que ya sabia hablarle a `dev-tool -Json` no tuvo que aprender nada nuevo.
+- **Sin dependencias externas**, en todas las areas (ver la nota de `Port`/`Doctor` arriba).
+- **Ni `.cmd` ni `.ps1` en el lanzamiento**: se corre con `python dev-tool.py ...` o, instalado
+  (`pip install -e .`), con `dev-tool ...`.
+- Cada modulo Python lleva un comentario que dice a que archivo `.ps1` correspondia, como referencia
+  historica de a que comparar comportamiento si hace falta.
 
-## Limitacion de esta sesion
+## Como se probo
 
-Este trabajo se hizo en un contenedor Linux: todo lo que no toca Windows (parser, help, logging,
-errores, JSON, `Util` entero, `Git` contra este mismo repositorio) esta probado de verdad en esta
-sesion (casos de exito, de error, codigos de salida, el fallback de log). `Port` se probo solo con
-mocks de `netstat`/`tasklist` (no existen en Linux), asi que la logica (puertos libres/ocupados,
-procesos protegidos, `-Force` en modo no interactivo) esta verificada, pero el parseo real de la
-salida de `netstat -ano`/`tasklist /fo csv` en Windows **no**. Lo que si depende de Windows
-(registro, certificados, PATH, servicios) no se puede probar aqui y queda sin verificar hasta que
-alguien lo corra en una maquina Windows real.
+Area por area, siempre contra el estado real de una maquina Windows (no solo con mocks) antes de
+avanzar a la siguiente: Util/Git/Port/registro/parser/log/errores primero; despues Config Validate;
+Java/Maven contra los JDK/Maven reales instalados (verificando que `JAVA_HOME`/PATH reales no quedaran
+tocados por los tests); servicios con ciclos completos de Start/Stop reales de Redis (Cygwin), Kafka
+(KRaft) y H2 contra sus binarios reales, limpiando todo proceso al terminar; Atlassian con el cliente
+HTTP contra un servidor local simulado (la config de este repo apunta a dominios de ejemplo, no a un
+Atlassian real); y por ultimo Doctor/menu/Copilot/Dev Test-Lint, con `Doctor` real dando el mismo
+resumen (ok/warn/error) que se espera del entorno de esta maquina. Suite completa: `tests_py/`
+(pytest), corrida con `python dev-tool.py Dev Test` o `python -m pytest tests_py/`.

@@ -14,36 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pester:
-    name: Pester (${{ matrix.shell }})
+  pytest:
+    name: pytest
     runs-on: windows-latest
     timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        # powershell = Windows PowerShell 5.1 (el que trae Windows); pwsh = PowerShell 7
-        shell: [powershell, pwsh]
-    defaults:
-      run:
-        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar Pester 5+
-        run: |
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
-          Install-Module Pester -MinimumVersion 5.5.0 -Scope CurrentUser -Force -SkipPublisherCheck
-          Get-Module -ListAvailable Pester | Sort-Object Version -Descending | Select-Object -First 1 Name, Version
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar pytest
+        run: python -m pip install pytest --quiet
 
       - name: Ejecutar tests
         run: |
-          $summary = Join-Path $env:RUNNER_TEMP 'pester-summary.json'
-          & .\tools\run-tests.ps1 -ResultFile $summary -JUnitFile "$env:RUNNER_TEMP\junit-${{ matrix.shell }}.xml" -Detailed
+          $junit = Join-Path $env:RUNNER_TEMP 'junit.xml'
+          python dev-tool.py Dev Test -OutFile $junit -ResultFile "$env:RUNNER_TEMP\dev-test.json"
           $code = $LASTEXITCODE
-          if (Test-Path $summary) {
-            $s = Get-Content $summary -Raw | ConvertFrom-Json
-            $md = @("### Pester (${{ matrix.shell }})", '', "| Total | OK | Fallidos | Duracion |", '|---|---|---|---|',
-                    "| $($s.total) | $($s.passed) | $($s.failed) | $($s.durationSeconds)s |")
+          if (Test-Path "$env:RUNNER_TEMP\dev-test.json") {
+            $r = Get-Content "$env:RUNNER_TEMP\dev-test.json" -Raw | ConvertFrom-Json
+            $s = $r.data
+            $md = @("### pytest", '', "| Total | OK | Fallidos |", '|---|---|---|',
+                    "| $($s.total) | $($s.passed) | $($s.failed) |")
             foreach ($f in @($s.failures)) { if ($f) { $md += "- :x: **$($f.test)**: $($f.message)" } }
             Add-Content $env:GITHUB_STEP_SUMMARY ($md -join "`n")
           }
@@ -53,14 +48,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: junit-${{ matrix.shell }}
-          path: ${{ runner.temp }}/junit-${{ matrix.shell }}.xml
+          name: junit
+          path: ${{ runner.temp }}/junit.xml
           if-no-files-found: ignore
 
       - name: Logs de dev-tool (si fallo)
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: devtool-logs-${{ matrix.shell }}
+          name: devtool-logs
           path: ~/AppData/Local/dev-tool/logs/
           if-no-files-found: ignore

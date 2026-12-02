@@ -15,18 +15,32 @@ concurrency:
 
 jobs:
   validate:
-    name: Sintaxis, ASCII, JSON, PSScriptAnalyzer y humo
+    name: Sintaxis, JSON/esquemas y humo
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar PSScriptAnalyzer
+      - name: Instalar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar pyflakes (opcional, Dev Lint cae a sintaxis si no esta)
+        run: python -m pip install pyflakes --quiet
+
+      - name: Dev Lint
+        run: python dev-tool.py Dev Lint -Json
+
+      - name: Config Validate
+        run: python dev-tool.py Config Validate -Json
+
+      - name: Humo (Help, error de uso, Util Hash)
         shell: powershell
         run: |
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
-          Get-Module -ListAvailable PSScriptAnalyzer | Select-Object Name, Version
-
-      - name: Validar scripts
-        uses: ./.github/actions/validate-scripts
+          python dev-tool.py Help -Json | Out-Null
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::dev-tool Help -Json fallo'; exit 1 }
+          python dev-tool.py Util Hash -Json | Out-Null
+          if ($LASTEXITCODE -ne 2) { Write-Host '::error::Util Hash sin -Text deberia fallar con exit 2 (error de uso)'; exit 1 }
+          python dev-tool.py Util Hash -Text hola -Algorithm SHA256 -Json | Out-Null
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::Util Hash fallo'; exit 1 }
