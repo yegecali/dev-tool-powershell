@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from devtool.core import config as devconfig
+from devtool.core import dispatch as devdispatch
 from devtool.core import help as devhelp
 from devtool.core import log as devlog
 from devtool.core import runtime
 from devtool.core import steps as devsteps
 from devtool.core import ui
-from devtool.core.errors import DevToolError, ErrorWithData, UsageError, get_error_hint
+from devtool.core.errors import UsageError, get_error_hint
 from devtool.core.interactive import test_non_interactive_session
 from devtool.core.parser import Invocation, is_option_token, resolve_invocation
 from devtool.core.registry import DEVTOOL_VERSION
@@ -81,16 +82,7 @@ def _get_invocation_text(invocation: Optional[Invocation], raw_args: List[str]) 
     return " ".join(parts)
 
 
-def _merge_step_data(results: List[Any]) -> Any:
-    with_data = [d for d in results if d is not None]
-    if not with_data:
-        return None
-    if len(with_data) == 1:
-        return with_data[0]
-    return with_data
-
-
-def _report_error(exc: Exception, context: Optional[str] = None) -> None:
+def _report_error(exc: Exception, context: Optional[str] = None, hint: Optional[str] = None) -> None:
     msg = str(exc)
     title = "ERROR en '{}'".format(context) if context else "ERROR"
     line = "=" * 60
@@ -107,7 +99,8 @@ def _report_error(exc: Exception, context: Optional[str] = None) -> None:
             print("  Salida    :")
             for line in tail:
                 print("     | {}".format(line))
-    hint = get_error_hint(msg + " " + (" ".join(failure.output) if failure else ""))
+    if hint is None:
+        hint = get_error_hint(msg + " " + (" ".join(failure.output) if failure else ""))
     if hint:
         print("  {} Sugerencia: {}".format(ui.get_icon("Hint"), hint))
     if devlog.log_file:
@@ -241,51 +234,23 @@ def main(argv: List[str]) -> int:
                 raise UsageError("'{}' necesita una accion: {}.".format(invocation.command_name, acts))
 
             action = invocation.action
-            label = "{} {}".format(invocation.command_name, action.name) if action.name else invocation.command_name
-            if action.steps:
-                state: Dict[str, Any] = {}
-                results = []
-                for step in action.steps:
-                    current_step = step["name"]
-                    results.append(devsteps.invoke_step(step["name"], step["run"], (invocation.params, ctx, state)))
-                data = _merge_step_data(results)
-            else:
-                current_step = label
-                result = devsteps.invoke_step(label, action.run, (invocation.params, ctx))
-                data = _merge_step_data([result])
-            current_step = None
-        except ErrorWithData as exc:
-            exit_code = 1
-            data = exc.data
-            _report_error(exc, current_step)
-            failure = devsteps.last_failure
-            error_info = {
-                "kind": "error", "code": None, "message": str(exc), "step": current_step,
-                "hint": get_error_hint(str(exc) + " " + (" ".join(failure.output) if failure else "")),
-                "failedCommand": failure.command if failure else None,
-                "failedExit": failure.exit_code if failure else None,
-                "failedOutput": [line for line in failure.output if line.strip()][-15:] if failure else None,
-            }
+        except Exception as exc:  # noqa: BLE001 - se reclasifica abajo por tipo
+            error_info = devdispatch.build_error_info(exc, current_step)
+            exit_code = 2 if error_info["kind"] == "usage" else 1
+            _report_error(exc, current_step, hint=error_info["hint"])
+            action = None
 
+        if action is not None and exit_code == 0:
+            outcome = devdispatch.dispatch_action(invocation.command_name, action, invocation.params, ctx)
+            data = outcome.data
+            if outcome.error:
+                error_info = outcome.error
+                exit_code = 2 if error_info["kind"] == "usage" else 1
+                _report_error(outcome.exception, outcome.step, hint=error_info["hint"])
             if action.display == "raw" and data is not None and not json_mode:
                 items = data if isinstance(data, list) else [data]
                 for item in items:
                     print(item if isinstance(item, str) else json.dumps(item, ensure_ascii=False, indent=2))
-
-        except Exception as exc:  # noqa: BLE001 - se reclasifica abajo por tipo
-            msg = str(exc)
-            is_usage = isinstance(exc, UsageError) or bool(re.match(r"^Falta |no valida: ", msg))
-            exit_code = 2 if is_usage else 1
-            error_code = exc.code if isinstance(exc, DevToolError) else None
-            _report_error(exc, current_step)
-            failure = devsteps.last_failure
-            error_info = {
-                "kind": "usage" if is_usage else "error", "code": error_code, "message": msg, "step": current_step,
-                "hint": get_error_hint(msg + " " + (" ".join(failure.output) if failure else "")),
-                "failedCommand": failure.command if failure else None,
-                "failedExit": failure.exit_code if failure else None,
-                "failedOutput": [line for line in failure.output if line.strip()][-15:] if failure else None,
-            }
 
     elapsed = time.monotonic() - start
     if show_frame:
